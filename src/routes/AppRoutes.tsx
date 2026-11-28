@@ -269,9 +269,9 @@ export function AppRoutes() {
         path="/admin/account-deletion-requests"
         element={
           <RequireAuth>
-            <RequireAdmin>
+            <RequirePlatformOwner>
               <AdminAccountDeletionRequestsPage />
-            </RequireAdmin>
+            </RequirePlatformOwner>
           </RequireAuth>
         }
       />

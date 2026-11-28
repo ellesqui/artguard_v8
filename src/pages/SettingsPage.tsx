@@ -234,14 +234,6 @@ export function SettingsPage() {
               sublabel="Review pending artist applications"
               onClick={() => navigate('/admin/artist-verifications')}
             />
-            <hr className="soft" style={{ margin: 0 }} />
-            <SettingsRow
-              icon="alert"
-              label="Account Deletion Requests"
-              sublabel="Review private account requests"
-              onClick={() => navigate('/admin/account-deletion-requests')}
-            />
-            <hr className="soft" style={{ margin: 0 }} />
             <SettingsRow
               icon="alert"
               label="Reports & Moderation"
@@ -252,6 +244,13 @@ export function SettingsPage() {
         )}
         {staffRole === 'owner' && (
           <>
+            <hr className="soft" style={{ margin: 0 }} />
+            <SettingsRow
+              icon="alert"
+              label="Account Deletion Requests"
+              sublabel="Review private account requests"
+              onClick={() => navigate('/admin/account-deletion-requests')}
+            />
             <hr className="soft" style={{ margin: 0 }} />
             <SettingsRow
               icon="user"

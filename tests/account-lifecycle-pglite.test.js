@@ -17,7 +17,9 @@ const ids = {
   reviewArtist: '10000000-0000-4000-8000-000000000004',
   reviewClient: '20000000-0000-4000-8000-000000000004',
   trustedRefundClient: '20000000-0000-4000-8000-000000000005',
+  approvalClient: '20000000-0000-4000-8000-000000000006',
   admin: '30000000-0000-4000-8000-000000000001',
+  owner: '30000000-0000-4000-8000-000000000002',
 };
 
 const fixtureSql = `
@@ -176,7 +178,9 @@ insert into auth.users (id, email) values
   ('${ids.reviewArtist}', 'artist-four@example.test'),
   ('${ids.reviewClient}', 'client-four@example.test'),
   ('${ids.trustedRefundClient}', 'client-five@example.test'),
-  ('${ids.admin}', 'admin@example.test');
+  ('${ids.approvalClient}', 'approval-client@example.test'),
+  ('${ids.admin}', 'admin@example.test'),
+  ('${ids.owner}', 'owner@example.test');
 
 insert into public.profiles (id, name, username, role) values
   ('${ids.activeArtist}', 'Artist One', 'artist_one', 'artist'),
@@ -188,7 +192,9 @@ insert into public.profiles (id, name, username, role) values
   ('${ids.reviewArtist}', 'Artist Four', 'artist_four', 'artist'),
   ('${ids.reviewClient}', 'Client Four', 'client_four', 'client'),
   ('${ids.trustedRefundClient}', 'Client Five', 'client_five', 'client'),
-  ('${ids.admin}', 'Admin', 'admin_user', 'client');
+  ('${ids.approvalClient}', 'Approval Client', 'approval_client', 'client'),
+  ('${ids.admin}', 'Admin', 'admin_user', 'client'),
+  ('${ids.owner}', 'Founder', 'founder', 'artist');
 `;
 
 const foundationalMigrations = [
@@ -213,6 +219,18 @@ const foundationalMigrations = [
   'commission-demo-payment-security-hardening.sql',
   'pro-entitlement-hardening.sql',
 ];
+const ownerRpcMigrationSql = await readFile(
+  resolve(root, 'supabase/migrations/20261129000113_staff_and_account_deletion_owner_rpc_fixes.sql'),
+  'utf8',
+);
+
+function extractFunctionDefinition(sql, functionName) {
+  const start = sql.indexOf(`create or replace function public.${functionName}(`);
+  assert.notEqual(start, -1, `Missing ${functionName} definition in Owner RPC follow-up migration`);
+  const end = sql.indexOf('$$;', start);
+  assert.notEqual(end, -1, `Unterminated ${functionName} definition in Owner RPC follow-up migration`);
+  return sql.slice(start, end + 3);
+}
 
 async function applyMigration(db, file) {
   const sql = await readFile(resolve(root, 'supabase', file), 'utf8');
@@ -372,6 +390,46 @@ test('account lifecycle and commission integrations use complete PGlite dependen
     await applyMigration(db, 'account-lifecycle-active-check-readonly.sql');
     await applyMigration(db, 'account-lifecycle-commission-integration.sql');
     await applyMigration(db, 'account-deletion-admin-review.sql');
+    await db.exec(`
+      create table public.platform_staff_memberships (
+        user_id uuid primary key,
+        role text not null,
+        status text not null
+      );
+      insert into public.platform_staff_memberships (user_id, role, status)
+      values ('${ids.owner}', 'owner', 'active');
+      create function public.is_current_user_platform_owner()
+      returns boolean
+      language sql
+      stable
+      security definer
+      set search_path = pg_catalog, public, auth, pg_temp
+      as $$
+        select exists (
+          select 1
+          from public.platform_staff_memberships as membership
+          where membership.user_id = auth.uid()
+            and membership.role = 'owner'
+            and membership.status = 'active'
+        )
+      $$;
+    `);
+    await db.exec([
+      'list_account_deletion_requests_for_admin',
+      'get_account_deletion_request_review',
+      'review_account_deletion_request',
+    ].map((name) => extractFunctionDefinition(ownerRpcMigrationSql, name)).join('\n'));
+    await db.exec(`
+      alter function public.list_account_deletion_requests_for_admin() owner to postgres;
+      alter function public.get_account_deletion_request_review(uuid) owner to postgres;
+      alter function public.review_account_deletion_request(uuid, text, text) owner to postgres;
+      revoke all on function public.list_account_deletion_requests_for_admin() from public, anon, authenticated, service_role;
+      revoke all on function public.get_account_deletion_request_review(uuid) from public, anon, authenticated, service_role;
+      revoke all on function public.review_account_deletion_request(uuid, text, text) from public, anon, authenticated, service_role;
+      grant execute on function public.list_account_deletion_requests_for_admin() to authenticated;
+      grant execute on function public.get_account_deletion_request_review(uuid) to authenticated;
+      grant execute on function public.review_account_deletion_request(uuid, text, text) to authenticated;
+    `);
     await db.exec(`
       grant usage on schema public to service_role;
       grant select on public.commissions, public.commission_payments to service_role;
@@ -1086,10 +1144,58 @@ test('account lifecycle and commission integrations use complete PGlite dependen
       'select public.request_my_account_deletion() as result',
     );
     const requestId = deletionRequest.rows[0].result.id;
+    await expectRejected(
+      asUser(db, ids.admin, 'select * from public.list_account_deletion_requests_for_admin()'),
+      /Founder access required/i,
+    );
+    await expectRejected(
+      asUser(
+        db,
+        ids.admin,
+        `select public.get_account_deletion_request_review('${requestId}')`,
+      ),
+      /Founder access required/i,
+    );
+    await expectRejected(
+      asUser(
+        db,
+        ids.admin,
+        `select public.review_account_deletion_request('${requestId}', 'IN_REVIEW', null)`,
+      ),
+      /Founder access required/i,
+    );
+    const ownerRequestList = await asUser(
+      db,
+      ids.owner,
+      'select * from public.list_account_deletion_requests_for_admin()',
+    );
+    assert.ok(ownerRequestList.rows.some((request) => request.request_id === requestId));
+    const ownerRequestDetail = await asUser(
+      db,
+      ids.owner,
+      `select public.get_account_deletion_request_review('${requestId}') as detail`,
+    );
+    assert.equal(ownerRequestDetail.rows[0].detail.status, 'PENDING');
     await asUser(
       db,
-      ids.admin,
+      ids.owner,
       `select public.review_account_deletion_request('${requestId}', 'IN_REVIEW', null)`,
+    );
+    await db.query(
+      `update public.commissions set client_id = $1::uuid where order_ref = 'existing-active-commission'`,
+      [ids.reviewArtist],
+    );
+    await expectRejected(
+      asUser(
+        db,
+        ids.owner,
+        `select public.review_account_deletion_request('${requestId}', 'APPROVED', 'Resolve active work first')`,
+      ),
+      /Resolve active commissions/i,
+    );
+    await db.query(
+      `update public.commissions set client_id = $1::uuid where order_ref = 'existing-active-commission'`,
+      [ids.secondClient],
     );
     const inReviewWritable = await asUser(
       db,
@@ -1180,6 +1286,34 @@ test('account lifecycle and commission integrations use complete PGlite dependen
     for (const [, query] of diagnosticQueries) {
       await db.exec(query);
     }
+
+    const approvalRequest = await asUser(
+      db,
+      ids.approvalClient,
+      'select public.request_my_account_deletion() as result',
+    );
+    const approvalRequestId = approvalRequest.rows[0].result.id;
+    await asUser(
+      db,
+      ids.owner,
+      `select public.review_account_deletion_request('${approvalRequestId}', 'IN_REVIEW', null)`,
+    );
+    await asUser(
+      db,
+      ids.owner,
+      `select public.review_account_deletion_request('${approvalRequestId}', 'APPROVED', 'Eligibility confirmed')`,
+    );
+    const approvedRequest = await asUser(
+      db,
+      ids.owner,
+      `select public.get_account_deletion_request_review('${approvalRequestId}') as detail`,
+    );
+    assert.equal(approvedRequest.rows[0].detail.status, 'APPROVED');
+    assert.deepEqual(
+      approvedRequest.rows[0].detail.review_history.map((review) => review.action),
+      ['IN_REVIEW', 'APPROVED'],
+    );
+    assert.equal(approvedRequest.rows[0].detail.review_history[1].reason, 'Eligibility confirmed');
   } finally {
     await db.close();
   }

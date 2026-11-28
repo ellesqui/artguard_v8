@@ -31,6 +31,7 @@ test('local migration versions are unique and the Report migrations match Origin
     '20261128143712_admin_current_user_helper.sql',
     '20261128143754_reports_moderation.sql',
     '20261128154330_platform_staff_authorization.sql',
+    '20261129000113_staff_and_account_deletion_owner_rpc_fixes.sql',
   ]) {
     assert.ok(migrationNames.includes(name), `Missing expected local migration: ${name}`);
   }
@@ -40,11 +41,13 @@ test('local migration versions are unique and the Report migrations match Origin
   const reportVersion = '20261128143754';
   const helperVersion = '20261128143712';
   const staffVersion = '20261128154330';
+  const staffFixVersion = '20261129000113';
   for (const confirmedVersion of ['20261128011113', '20261128083037', '20261128084302']) {
     assert.ok(helperVersion > confirmedVersion, `Admin helper precedes ${confirmedVersion}`);
   }
   assert.ok(reportVersion > helperVersion, 'Report candidate must follow the Admin helper');
   assert.ok(staffVersion > reportVersion, 'Platform staff migration must follow the recorded Report migration');
+  assert.ok(staffFixVersion > staffVersion, 'Staff and account-deletion RPC corrections must follow platform staff authorization');
 });
 
 test('applied migration order is preserved and username collision stays quarantined', () => {
@@ -73,6 +76,8 @@ test('applied migration order is preserved and username collision stays quaranti
   assert.match(staffGuide, /applied and recorded Original migration[\s\S]*20261128154330/i);
   assert.match(staffGuide, /collision_guard\.sql[\s\S]*quarantined[\s\S]*excluded/i);
   assert.doesNotMatch(checklist, /20261128150429/);
+  assert.match(checklist, /20261129000113_staff_and_account_deletion_owner_rpc_fixes\.sql/);
+  assert.match(checklist, /has \*\*not\*\* been applied/i);
 });
 
 test('profile cover column-grant migration contains only the previously applied narrow grant', () => {

@@ -5,6 +5,11 @@ Original has successfully applied and recorded
 migration-history verification and safe manual checks after that deployment.
 Do not access Staging or reapply, repair, or redeploy the migration.
 
+The local follow-up
+`supabase/migrations/20261129000113_staff_and_account_deletion_owner_rpc_fixes.sql`
+is not applied. Do not include it in production execution until separately
+reviewed and approved.
+
 ## Safety and preparation
 
 - Confirm in the approved project that

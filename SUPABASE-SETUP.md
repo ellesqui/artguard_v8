@@ -1438,3 +1438,11 @@ For local history reconciliation, confirm helper `20261128143712`, Report
 order. Do not reapply or repair them. Do not use `supabase db push`,
 `--include-all`, or a bulk pending migration operation. The username-collision
 migration remains quarantined and excluded.
+
+The local follow-up
+`supabase/migrations/20261129000113_staff_and_account_deletion_owner_rpc_fixes.sql`
+corrects the varchar email return expressions in the staff RPCs and makes
+account-deletion listing/review Founder-only. It has **not** been applied.
+Review its fail-closed prerequisites and test results separately before any
+deployment approval. It must follow the recorded staff migration and does not
+include the quarantined username-collision migration.

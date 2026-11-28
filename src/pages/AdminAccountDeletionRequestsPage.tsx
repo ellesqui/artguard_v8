@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { ScreenShell } from '../components/ui/ScreenShell';
 import { IconButton } from '../components/ui/IconButton';
-import { useAuth } from '../context/AuthContext';
 import { useMockToast } from '../components/ui/MockToast';
+import { usePlatformStaffRole } from '../hooks/usePlatformStaffRole';
 import {
   getAccountDeletionRequestReview,
   listAccountDeletionRequestsForAdmin,
@@ -29,7 +29,7 @@ function errorMessage(error: unknown, fallback: string): string {
 
 export function AdminAccountDeletionRequestsPage() {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { role, loading: staffRoleLoading, error: staffRoleError } = usePlatformStaffRole();
   const { toast, showToast } = useMockToast();
   const [requests, setRequests] = useState<AccountDeletionRequestSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -54,14 +54,17 @@ export function AdminAccountDeletionRequestsPage() {
   }, []);
 
   useEffect(() => {
-    if (user?.isAdmin === true) {
+    if (staffRoleLoading) return;
+    if (role === 'owner' && !staffRoleError) {
       void loadRequests();
     } else {
       setLoading(false);
     }
-  }, [loadRequests, user?.isAdmin]);
+  }, [loadRequests, role, staffRoleError, staffRoleLoading]);
 
-  if (user?.isAdmin !== true) return <Navigate to="/home" replace />;
+  if (staffRoleLoading) return <div className="card t-sm c-mid" role="status">Checking Founder access…</div>;
+  if (staffRoleError) return <div className="card t-sm" role="alert">Founder access could not be verified. Please refresh and try again.</div>;
+  if (role !== 'owner') return <Navigate to="/home" replace />;
 
   const openRequest = async (requestId: string) => {
     setSelectedRequestId(requestId);
