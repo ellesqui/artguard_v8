@@ -135,7 +135,7 @@ test('activation preserves owner and execute ACL for both RPCs', () => {
 });
 
 test('forward migration changes only service-role JWT claim detection', async () => {
-  const migration = await readFile(new URL('../supabase/migrations/20261128083209_guard_account_write_modern_jwt_claim.sql', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../supabase/migrations/20261128011113_guard_account_write_modern_jwt_claim.sql', import.meta.url), 'utf8');
   assert.match(migration, /create or replace function public\.guard_account_write\(\)/i);
   assert.match(migration, /v_role text := coalesce\([\s\S]*nullif\(current_setting\('request\.jwt\.claim\.role', true\), ''\)[\s\S]*nullif\(current_setting\('request\.jwt\.claims', true\), ''\)::jsonb ->> 'role'/i);
   assert.match(migration, /if v_user_id is null then[\s\S]*v_role = 'service_role'/i);

@@ -1126,16 +1126,67 @@ process. No Auth user, profile, artwork, Storage object, commission, payment,
 or chat record is deleted or marked complete by this workflow. The repository
 does not establish a retention period or implement final deletion.
 
+### Migration history reconciliation (local only; 2026-11-28)
+
+Previously confirmed Original migration-history records and their reconciled
+local filenames:
+
+| Original recorded version | Recorded migration name | Local file |
+|---|---|---|
+| `20261128011113` | `20261128083209_guard_account_write_modern_jwt_claim` | `supabase/migrations/20261128011113_guard_account_write_modern_jwt_claim.sql` |
+| `20261128083037` | `20261128160000_profile_cover_storage` | `supabase/migrations/20261128083037_profile_cover_storage.sql` |
+| `20261128084302` | `20261128160100_profile_cover_column_update_grant` | `supabase/migrations/20261128084302_profile_cover_column_update_grant.sql` |
+
+The first two files were renamed locally without SQL changes. The third local
+file contains only the previously applied `UPDATE (cover_image_path)` grant to
+`authenticated` and `NOTIFY pgrst, 'reload schema';`; it does not grant
+table-wide profile updates. No remote database was accessed for this
+reconciliation. The local
+`supabase/migrations/20261125143117_handle_new_user_username_collision_guard.sql`
+is not among the confirmed records; its deployment status is unverified and
+must be checked separately. Do not treat the three confirmed entries as proof
+that the full local migration history matches Original.
+
 ### Reports & Moderation
 
-`supabase/reports-moderation.sql` adds the authenticated report submission and
-Admin review workflow. It requires the existing profile Admin helper, account
-lifecycle write guard, published protected-artwork schema, public commission
-post table, and real commission table. Apply those foundations first, then run
-this migration as a trusted database migration role. Its SECURITY DEFINER
-functions have a fixed search path; the migration revokes default function and
-table access before granting only authenticated RPC execution and reporter
-status-column reads.
+`supabase/reports-moderation.sql` remains the standalone reference for the
+authenticated report submission and Admin review workflow.
+`supabase/migrations/20261128160001_reports_moderation.sql` is prepared locally
+but has **not** been applied to Original. The latest supplied read-only Original
+verification confirmed the maximum migration version is `20261128084302`,
+confirmed the account-writability helper, lifecycle tables, report target
+foundations, `pgcrypto`, and `gen_random_uuid()`, and found
+`public.is_current_user_admin()`, Report tables, and Report RPCs missing.
+
+The Supabase CLI prepared
+`supabase/migrations/20261128134921_admin_current_user_helper.sql` as a separate
+local prerequisite. It sorts after the confirmed maximum and before the Report
+migration, uses the canonical database-backed predicate from
+`profile-access-expand.sql`, verifies `profiles.is_admin` and `auth.uid()`,
+pins the function owner and search path, and grants execution to
+`authenticated` only. It has **not** been applied. Review and verify this
+helper migration before the Report migration.
+
+Report submission remains unavailable until both migrations are separately
+reviewed, approved, applied in order, and verified. The local
+`20261125143117_handle_new_user_username_collision_guard.sql` is still
+unverified and must be resolved separately; do not bundle or mark it applied.
+
+The Report migration requires `public.is_current_user_admin()` and
+`public.is_my_account_writable()`, the published protected-artwork schema, the
+public commission-post table, and the real commission table. The supplied
+read-only evidence confirms the writable helper and base dependencies; the new
+Admin-helper migration supplies the currently missing Admin predicate. The
+Report migration fails closed if either helper or a required base relation or
+column is missing, and if report tables or RPCs already exist. Verify the
+deployed helper bodies, owners, search paths, and grants after applying the
+separate helper prerequisite; do not replace unrelated helpers as part of the
+Report migration.
+
+The Report migration timestamp sorts after the confirmed Original maximum and
+after the new Admin-helper prerequisite. Its SECURITY DEFINER functions
+have a fixed search path; it revokes default function and table access before
+granting only authenticated RPC execution and reporter status-column reads.
 
 The supported report targets are public profiles, published artwork, open
 commission posts, and commissions in which the caller is a participant.
@@ -1159,6 +1210,160 @@ Exercise target visibility, duplicate/rate-limit checks, private detail and
 history access, required decision reasons, and conflicting transitions. No
 reports migration has been applied to production or verified against a live
 Supabase project.
+
+### Controlled two-migration Reports deployment checklist
+
+This is a future, approval-gated procedure; it has **not** been executed. Apply
+only these complete SQL files, in order, through the approved project's SQL
+Editor:
+
+1. `supabase/migrations/20261128134921_admin_current_user_helper.sql`
+2. `supabase/migrations/20261128160001_reports_moderation.sql`
+
+Do not use `supabase db push`, `--include-all`, or any unrestricted/batch
+migration command. The older
+`supabase/migrations/20261125143117_handle_new_user_username_collision_guard.sql`
+is unverified and explicitly excluded. Do not execute it or mark it applied.
+
+#### Preconditions
+
+Obtain separate approval for the target database and deployment window. Before
+either SQL file is run, verify read-only that:
+
+- The confirmed migration-history maximum is `20261128084302`, and the
+  username-collision migration remains unresolved and unselected.
+- `public.profiles` has `id`, `name`, `username`, `role`, and boolean
+  `is_admin` columns; `auth.uid()` is available.
+- The account lifecycle tables and `public.is_my_account_writable()` exist.
+- The required artwork, commission-post, and real-commission tables/columns,
+  `pgcrypto`, and `gen_random_uuid()` exist.
+- `public.is_current_user_admin()`, both report tables, and all four Report
+  RPCs are absent; inspect rather than replace any pre-existing object.
+- The `postgres`, `anon`, `authenticated`, and `service_role` roles exist, and
+  the migration role can assign function ownership to `postgres`.
+
+The latest supplied Original inspection confirmed these schema dependencies,
+but the deployment operator must re-check the target immediately before
+execution.
+
+#### First: Admin helper
+
+Execute the complete contents of
+`supabase/migrations/20261128134921_admin_current_user_helper.sql` and wait for
+the transaction to commit. It must create only
+`public.is_current_user_admin()`, using the canonical `profiles.is_admin`
+predicate, with `SECURITY DEFINER`, owner `postgres`, fixed
+`search_path = pg_catalog, public, pg_temp`, and EXECUTE for `authenticated`
+only. `PUBLIC`, `anon`, and `service_role` must not have effective EXECUTE.
+
+Verify the helper's owner, security mode, path, and ACL with the function query
+below before proceeding. After that verification succeeds, record only this
+version in migration history:
+
+```sh
+supabase migration repair --status applied 20261128134921
+```
+
+#### Second: Report tables and RPCs
+
+Only after the helper passes verification, execute the complete contents of
+`supabase/migrations/20261128160001_reports_moderation.sql`. It must create
+`public.content_reports`, `public.content_report_reviews`, their indexes and
+RLS policies, and these four RPCs:
+
+- `public.submit_content_report(text, uuid, text, text)`
+- `public.list_content_reports_for_admin(text, text)`
+- `public.get_content_report_detail(uuid)`
+- `public.review_content_report(uuid, text, text)`
+
+The migration must not change profile data, content, commissions, payments, or
+account state. Verify tables, RLS, RPC signatures, owners, fixed paths, and
+ACLs below. Exercise authenticated reporter, unrelated reporter, anonymous,
+and Admin authorization in isolated verification accounts; confirm own-status
+only visibility, duplicate-open protection, rate limiting, commission
+participation validation, and review audit history. Deploy the frontend only
+after these checks pass. Then record only this version:
+
+```sh
+supabase migration repair --status applied 20261128160001
+```
+
+#### Read-only verification queries
+
+Run the function query after each migration. It returns one row after the
+helper step and five rows after the Report step. Expected: owner `postgres`,
+`SECURITY DEFINER` true, fixed search path, no PUBLIC/anon/service-role
+EXECUTE, and authenticated EXECUTE.
+
+```sql
+select
+  proc.oid::regprocedure as signature,
+  pg_get_userbyid(proc.proowner) as owner,
+  proc.prosecdef as security_definer,
+  proc.proconfig as configured_path,
+  exists (
+    select 1
+    from aclexplode(coalesce(proc.proacl, acldefault('f', proc.proowner))) as acl
+    where acl.grantee = 0 and acl.privilege_type = 'EXECUTE'
+  ) as public_execute,
+  has_function_privilege('anon', proc.oid, 'EXECUTE') as anon_execute,
+  has_function_privilege('authenticated', proc.oid, 'EXECUTE') as authenticated_execute,
+  has_function_privilege('service_role', proc.oid, 'EXECUTE') as service_role_execute
+from pg_proc as proc
+where proc.oid in (
+  to_regprocedure('public.is_current_user_admin()'),
+  to_regprocedure('public.submit_content_report(text, uuid, text, text)'),
+  to_regprocedure('public.list_content_reports_for_admin(text, text)'),
+  to_regprocedure('public.get_content_report_detail(uuid)'),
+  to_regprocedure('public.review_content_report(uuid, text, text)')
+)
+order by signature;
+```
+
+After the Report migration, verify both RLS-enabled tables, installed policies,
+and the exact RPC signatures:
+
+```sql
+select relation.relname, relation.relrowsecurity
+from pg_class as relation
+where relation.oid in (
+  'public.content_reports'::regclass,
+  'public.content_report_reviews'::regclass
+);
+
+select tablename, policyname, roles, cmd, qual
+from pg_policies
+where schemaname = 'public'
+  and tablename in ('content_reports', 'content_report_reviews')
+order by tablename, policyname;
+
+select
+  to_regprocedure('public.submit_content_report(text, uuid, text, text)') is not null
+    as submit_rpc_exists,
+  to_regprocedure('public.list_content_reports_for_admin(text, text)') is not null
+    as list_rpc_exists,
+  to_regprocedure('public.get_content_report_detail(uuid)') is not null
+    as detail_rpc_exists,
+  to_regprocedure('public.review_content_report(uuid, text, text)') is not null
+    as review_rpc_exists;
+```
+
+Before each SQL Editor execution, compare the selected file list with the two
+versions above and confirm the username-collision migration is not selected.
+After recording each version, use `supabase migration list --linked` to confirm
+that only the intended version was added. Do not run any command that
+automatically applies all locally pending migrations.
+
+#### Rollback and stop conditions
+
+Each file is transactional: a failure before commit should roll back that
+file's DDL. Stop on any preflight, owner, ACL, RLS, or functional verification
+failure; do not continue to the next migration or frontend release. Once
+committed, there is no automatic down migration. Prefer disabling the frontend
+rollout and preparing a reviewed forward correction. Preserve report and audit
+rows; do not drop tables or mark versions reverted without separate approval
+and proof that no retained data or other callers depend on them. Do not remove
+the Admin helper without checking all database callers.
 
 Recommended rollout: validate both lifecycle migrations in a disposable
 Supabase staging project, then deploy them before the frontend that uses the
