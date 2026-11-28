@@ -3,6 +3,12 @@
   font-weight: 600;
 }
 
+.px-hd.profile-page-toolbar.client-profile-back-toolbar {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 .client-profile-columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 300px;

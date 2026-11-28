@@ -325,10 +325,8 @@ export function ClientProfilePage() {
   const coverBanner = (
     <div className={`profile-cover-banner${clientId ? ' profile-cover-banner--with-toolbar' : ''}`} aria-label="Client cover photo">
       {clientId && (
-        <div className="px-hd row-between profile-page-toolbar">
+        <div className="px-hd row-between profile-page-toolbar client-profile-back-toolbar">
           <IconButton icon="chevron-l" onClick={() => navigate(-1)} ariaLabel="Back" />
-          <span className="h-title profile-title-font">Client Profile</span>
-          <span style={{ width: 38 }} />
         </div>
       )}
       {coverUrl && (
