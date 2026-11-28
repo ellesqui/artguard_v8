@@ -99,6 +99,10 @@ export type ContentReportCategory = 'SPAM' | 'HARASSMENT' | 'SCAM' | 'INAPPROPRI
 export type ContentReportStatus = 'OPEN' | 'IN_REVIEW' | 'RESOLVED' | 'DISMISSED';
 export type ContentReportReviewAction = 'IN_REVIEW' | 'RESOLVED' | 'DISMISSED';
 
+function isContentReportStatus(value: unknown): value is ContentReportStatus {
+  return value === 'OPEN' || value === 'IN_REVIEW' || value === 'RESOLVED' || value === 'DISMISSED';
+}
+
 export interface MyContentReportStatus {
   id: string;
   target_type: ContentReportTargetType;
@@ -402,13 +406,28 @@ export async function submitContentReport(
   details?: string,
 ): Promise<void> {
   if (!supabase) throw new Error('Supabase is not configured.');
-  const { error } = await supabase.rpc('submit_content_report', {
+  const { data, error } = await supabase.rpc('submit_content_report', {
     p_target_type: targetType,
     p_target_id: targetId,
     p_category: category,
     p_details: details ?? null,
   });
   if (error) throw error;
+  if (
+    !data
+    || typeof data !== 'object'
+    || Array.isArray(data)
+    || !('id' in data)
+    || typeof data.id !== 'string'
+    || !data.id.trim()
+    || !('status' in data)
+    || !isContentReportStatus(data.status)
+    || !('created_at' in data)
+    || typeof data.created_at !== 'string'
+    || !data.created_at.trim()
+  ) {
+    throw new Error('The report service did not confirm a saved report.');
+  }
 }
 
 export async function listMyContentReportStatuses(): Promise<MyContentReportStatus[]> {

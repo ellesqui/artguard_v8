@@ -323,17 +323,12 @@ export function ClientProfilePage() {
   };
 
   const coverBanner = (
-    <div className="profile-cover-banner profile-cover-banner--with-toolbar" aria-label="Client cover photo">
-      {clientId ? (
+    <div className={`profile-cover-banner${clientId ? ' profile-cover-banner--with-toolbar' : ''}`} aria-label="Client cover photo">
+      {clientId && (
         <div className="px-hd row-between profile-page-toolbar">
           <IconButton icon="chevron-l" onClick={() => navigate(-1)} ariaLabel="Back" />
           <span className="h-title profile-title-font">Client Profile</span>
           <span style={{ width: 38 }} />
-        </div>
-      ) : (
-        <div className="px-hd row-between profile-page-toolbar">
-          <span className="h-title">My Profile</span>
-          <IconButton icon="dots" onClick={() => navigate('/profile/settings')} ariaLabel="Settings" />
         </div>
       )}
       {coverUrl && (
@@ -1028,6 +1023,12 @@ export function ClientProfilePage() {
 
   return (
     <ScreenShell
+      header={
+        <div className="px-hd row-between profile-page-toolbar">
+          <span className="h-title">My Profile</span>
+          <IconButton icon="dots" onClick={() => navigate('/profile/settings')} ariaLabel="Settings" />
+        </div>
+      }
       contentClassName="client-profile-content"
       padContent={false}
       footer={<BottomNav active="profile" />}

@@ -367,8 +367,8 @@ export function ArtistProfilePage() {
     };
   }, [realProfile]);
 
-  const selfProfileStateHeader = (
-    <div className="px-hd row-between">
+  const selfProfileToolbar = (
+    <div className="px-hd row-between profile-page-toolbar">
       <span className="h-title">My Profile</span>
       <IconButton icon="dots" onClick={() => navigate('/profile/settings')} ariaLabel="Settings" />
     </div>
@@ -380,8 +380,7 @@ export function ArtistProfilePage() {
 
   if (isRealSelf && realProfileLoading) {
     return (
-      <ScreenShell footer={<BottomNav active="profile" />}>
-        {selfProfileStateHeader}
+      <ScreenShell header={selfProfileToolbar} footer={<BottomNav active="profile" />}>
         <div className="card t-sm c-mid" style={{ textAlign: 'center' }}>Loading artist profile…</div>
       </ScreenShell>
     );
@@ -389,8 +388,7 @@ export function ArtistProfilePage() {
 
   if (isRealSelf && (!realProfile || realProfileError)) {
     return (
-      <ScreenShell footer={<BottomNav active="profile" />}>
-        {selfProfileStateHeader}
+      <ScreenShell header={selfProfileToolbar} footer={<BottomNav active="profile" />}>
         <div className="card t-sm c-mid" style={{ textAlign: 'center' }}>{realProfileError ?? 'Artist profile not found.'}</div>
       </ScreenShell>
     );
@@ -789,7 +787,7 @@ export function ArtistProfilePage() {
   );
 
   const coverBanner = (
-    <div className={`profile-cover-banner${isSelf ? ' profile-cover-banner--with-toolbar' : ''}`}>
+    <div className="profile-cover-banner">
       {coverUrl && (
         <img
           key={coverUrl}
@@ -803,12 +801,7 @@ export function ArtistProfilePage() {
           onError={() => setCoverLoadError('Cover photo could not be loaded.')}
         />
       )}
-      {isSelf ? (
-        <div className="px-hd row-between profile-page-toolbar">
-          <span className="h-title">My Profile</span>
-          <IconButton icon="dots" onClick={() => navigate('/profile/settings')} ariaLabel="Settings" />
-        </div>
-      ) : profileHeaderControls}
+      {!isSelf && profileHeaderControls}
       {coverLoadError && <div className="profile-cover-load-error" role="status">{coverLoadError}</div>}
       {canChangeCover && (
         <>
@@ -931,6 +924,7 @@ export function ArtistProfilePage() {
 
   return (
     <ScreenShell
+      header={isSelf ? selfProfileToolbar : undefined}
       contentClassName="artist-profile-content"
       padContent={false}
       footer={
