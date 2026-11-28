@@ -115,6 +115,8 @@ export function ArtistProfilePage() {
   const publicArtist = artistId ? ARTISTS.find((a) => a.id === artistId) : undefined;
   const [realProfile, setRealProfile] = useState<PublicProfile | null>(null);
   const isViewingOwnProfile = isSelf || Boolean(user && realProfile?.id === user.id);
+  const isPlatformOwnerProfile = isViewingOwnProfile && platformStaffRole === 'owner';
+  const isProfileStaffRoleUnavailable = isViewingOwnProfile && (platformStaffRoleLoading || Boolean(platformStaffRoleError));
   const coverImagePath = realProfile?.cover_image_path ?? (isRealSelf ? user?.coverImagePath : undefined);
   const [realProfileLoading, setRealProfileLoading] = useState(Boolean((artistId && !publicArtist) || isRealSelf));
   const [realProfileError, setRealProfileError] = useState<string | undefined>();
@@ -990,8 +992,8 @@ export function ArtistProfilePage() {
                 </div>
                 <div className="profile-username-row artist-profile-username-row">
                   <span className="profile-username">{profile.handle}</span>
-                  {!(isSelf && (platformStaffRoleLoading || platformStaffRoleError)) && (
-                    <AuthorRoleBadge isPlatformOwner={isSelf && platformStaffRole === 'owner'} />
+                  {!isProfileStaffRoleUnavailable && (
+                    <AuthorRoleBadge isPlatformOwner={isPlatformOwnerProfile} />
                   )}
                 </div>
               </div>
@@ -1123,7 +1125,12 @@ export function ArtistProfilePage() {
                             />
                             <div className="commission-post-author-copy">
                               <div className="t-sm fw-700 commission-post-author-name">{profile.name}</div>
-                              <div className="t-xs c-low">{profile.handle} · Artist</div>
+                              <div className="t-xs c-low row gap-6">
+                                <span>{profile.handle}</span>
+                                {!isProfileStaffRoleUnavailable && (
+                                  <AuthorRoleBadge isPlatformOwner={isPlatformOwnerProfile} />
+                                )}
+                              </div>
                             </div>
                           </div>
                           {post.status !== 'OPEN' && <span className="badge badge-accent">{post.status}</span>}
