@@ -8,7 +8,7 @@ import {
 
 const reportSql = await readFile(new URL('../supabase/reports-moderation.sql', import.meta.url), 'utf8');
 const migrationSql = await readFile(
-  new URL('../supabase/migrations/20261128160001_reports_moderation.sql', import.meta.url),
+  new URL('../supabase/migrations/20261128143754_reports_moderation.sql', import.meta.url),
   'utf8',
 );
 const dataService = await readFile(new URL('../src/lib/supabaseData.ts', import.meta.url), 'utf8');

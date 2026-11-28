@@ -4,11 +4,11 @@ import test from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 
 const migrationSql = await readFile(
-  new URL('../supabase/migrations/20261128160001_reports_moderation.sql', import.meta.url),
+  new URL('../supabase/migrations/20261128143754_reports_moderation.sql', import.meta.url),
   'utf8',
 );
 const adminHelperMigrationSql = await readFile(
-  new URL('../supabase/migrations/20261128134921_admin_current_user_helper.sql', import.meta.url),
+  new URL('../supabase/migrations/20261128143712_admin_current_user_helper.sql', import.meta.url),
   'utf8',
 );
 

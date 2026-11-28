@@ -4,7 +4,7 @@ import test from 'node:test';
 
 const migrationDirectory = new URL('../supabase/migrations/', import.meta.url);
 const helperMigration = await readFile(
-  new URL('../supabase/migrations/20261128134921_admin_current_user_helper.sql', import.meta.url),
+  new URL('../supabase/migrations/20261128143712_admin_current_user_helper.sql', import.meta.url),
   'utf8',
 );
 const canonicalSql = await readFile(
@@ -12,7 +12,7 @@ const canonicalSql = await readFile(
   'utf8',
 );
 const reportMigration = await readFile(
-  new URL('../supabase/migrations/20261128160001_reports_moderation.sql', import.meta.url),
+  new URL('../supabase/migrations/20261128143754_reports_moderation.sql', import.meta.url),
   'utf8',
 );
 
@@ -58,8 +58,8 @@ test('Admin helper grants authenticated callers only and satisfies Report prefli
   assert.equal(new Set(versions).size, versions.length, 'Duplicate migration version prefix');
   const sortedNames = [...migrationNames].sort();
   const confirmedMaximumIndex = sortedNames.indexOf('20261128084302_profile_cover_column_update_grant.sql');
-  const helperIndex = sortedNames.indexOf('20261128134921_admin_current_user_helper.sql');
-  const reportIndex = sortedNames.indexOf('20261128160001_reports_moderation.sql');
+  const helperIndex = sortedNames.indexOf('20261128143712_admin_current_user_helper.sql');
+  const reportIndex = sortedNames.indexOf('20261128143754_reports_moderation.sql');
   assert.ok(confirmedMaximumIndex >= 0);
   assert.ok(confirmedMaximumIndex < helperIndex);
   assert.ok(helperIndex < reportIndex);

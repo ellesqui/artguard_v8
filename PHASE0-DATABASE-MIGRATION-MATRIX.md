@@ -43,31 +43,28 @@ has not been renamed or marked applied. This is a reconciliation of the three
 confirmed entries only, not proof that the full local migration folder matches
 Original history.
 
-### Report migration preparation status (2026-11-28)
+### Reports & Moderation migration history (2026-11-28)
 
-`supabase/reports-moderation.sql` remains the standalone reference. The
-timestamped migration `supabase/migrations/20261128160001_reports_moderation.sql`
-has been prepared locally and has not been applied to Original. The latest
-supplied read-only Original verification confirmed its maximum migration
-version is `20261128084302`, confirmed `profiles.is_admin`,
-`is_my_account_writable()`, lifecycle tables, report target foundations,
-`pgcrypto`, and `gen_random_uuid()`, and found `is_current_user_admin()`,
-Report tables, and Report RPCs missing.
+`supabase/reports-moderation.sql` remains the standalone reference. Per the
+supplied Original migration-history confirmation, the local migration names
+now match the applied and recorded Original versions:
 
-The Supabase CLI prepared the separate local prerequisite
-`supabase/migrations/20261128134921_admin_current_user_helper.sql`, which sorts
-after `20261128084302` and before the Report candidate. It uses the canonical
-`profile-access-expand.sql` predicate, verifies `profiles.is_admin` and
-`auth.uid()`, sets owner to `postgres` and a fixed search path, grants execution
-to `authenticated` only, and fails if the helper already exists. It has not
-been applied. Review and verify this helper migration before considering the
-Report migration.
+1. `supabase/migrations/20261128143712_admin_current_user_helper.sql`
+2. `supabase/migrations/20261128143754_reports_moderation.sql`
 
-Report submission remains unavailable until the helper and Report migrations
-are separately reviewed, approved, applied in order, and verified. The local
-`20261125143117_handle_new_user_username_collision_guard.sql` remains outside
-the confirmed Original history and must be resolved separately; do not bundle
-or mark it applied.
+Both were applied and recorded through Supabase migration application. This
+local filename reconciliation does not access or modify Original. The Admin
+helper precedes Report, uses the canonical database-backed predicate from
+`profile-access-expand.sql`, verifies `profiles.is_admin` and `auth.uid()`,
+sets owner to `postgres` and a fixed search path, and grants execution only to
+`authenticated`. The Report migration adds the private report tables and
+authorized moderation RPCs after that prerequisite.
+
+The local
+`20261125143117_handle_new_user_username_collision_guard.sql` remains
+unverified and unresolved, outside the confirmed Original history. Keep it
+separate; do not rename, mark it applied, or include it with the Report
+migrations.
 
 ## Ordered rollout and dependency guidance
 
@@ -274,7 +271,7 @@ isolated fixture tests, not live Supabase validation.
 | 79 | `google-auth-profile-rpc-recovery.sql` | Authentication | Restores the reviewed caller-only profile RPC and guarded Google signup-role RPC after a confirmed missing-function diagnostic. | Core `public.profiles` columns, `auth.uid()`, Supabase roles | functions: public.get_my_profile(), public.set_my_signup_role(p_role text); effects: ACL, function replacement; no profile table grants, policy changes, or profile-row DML | Idempotent function replacement and grants; run as trusted migration role and verify function owners and ACLs. |
 | 80 | `google-auth-get-my-profile-recovery.sql` | Authentication | Standalone recovery for public.get_my_profile() when the combined recovery file's expected RPC is still absent. | Core `public.profiles` table, `auth.uid()`, Supabase roles | function: public.get_my_profile(); effects: function replacement and function ACL only; no profile table grants, policy changes, data changes, or changes to set_my_signup_role(text) | Idempotent; run as trusted migration role, then verify owner, search_path, and function ACLs. |
 | 81 | `account-deletion-admin-review.sql` | Account lifecycle | Adds server-authorized review transitions, minimum-data Admin RPCs, and durable decision history for account deletion requests; approved requests are not deleted. | `account-lifecycle-hardening.sql`, `profile-access-expand.sql`, commission/payment/post foundations | table: public.account_deletion_request_reviews; status: adds IN_REVIEW; functions: public.list_account_deletion_requests_for_admin(), public.get_account_deletion_request_review(uuid), public.review_account_deletion_request(uuid, text, text); replaces lifecycle write/request guards to preserve open-request blocking; effects: ACL, RLS, function replacement | Additive and rerunnable; no direct authenticated audit access or permanent deletion. Verify Admin helper, active-work checks, audit history, and status transitions in staging. |
-| 82 | Reference: `reports-moderation.sql`; helper prerequisite: `20261128134921_admin_current_user_helper.sql`; prepared migration: `20261128160001_reports_moderation.sql` | Reports/moderation | Adds private content reports and server-authorized Admin review with audit history; decisions do not punish accounts or modify content, commissions, or payments. | `profile-access-expand.sql`, `account-lifecycle-hardening.sql`, `artworks.sql`, `artwork-publication.sql`, `commission-posts-foundation.sql`, `revision-requests.sql` | tables: public.content_reports, public.content_report_reviews; functions: public.submit_content_report(text, uuid, text, text), public.list_content_reports_for_admin(text, text), public.get_content_report_detail(uuid), public.review_content_report(uuid, text, text); effects: ACL, RLS, indexes, function definitions | Both timestamped migrations are prepared locally only and unapplied. The helper migration precedes Report and addresses the confirmed missing `is_current_user_admin()`; `is_my_account_writable()` and the listed base dependencies were confirmed present by supplied read-only evidence. Revoke-first; reporter status-only column grants and owner RLS; duplicate-open and rolling report limits; verify ACL, target visibility, audit history, and transitions after separate approval and deployment. |
+| 82 | Reference: `reports-moderation.sql`; applied helper: `20261128143712_admin_current_user_helper.sql`; applied Report migration: `20261128143754_reports_moderation.sql` | Reports/moderation | Adds private content reports and server-authorized Admin review with audit history; decisions do not punish accounts or modify content, commissions, or payments. | `profile-access-expand.sql`, `account-lifecycle-hardening.sql`, `artworks.sql`, `artwork-publication.sql`, `commission-posts-foundation.sql`, `revision-requests.sql` | tables: public.content_reports, public.content_report_reviews; functions: public.submit_content_report(text, uuid, text, text), public.list_content_reports_for_admin(text, text), public.get_content_report_detail(uuid), public.review_content_report(uuid, text, text); effects: ACL, RLS, indexes, function definitions | Per supplied Original history, both timestamped migrations are applied and recorded in helper-then-Report order. The unverified username-collision migration remains separate and unresolved. Revoke-first; reporter status-only column grants and owner RLS; duplicate-open and rolling report limits; verify live ACL, target visibility, audit history, and transitions through approved read-only checks. |
 | 83 | `account-lifecycle-commission-integration.sql` | Account lifecycle/Commissions | Rejects every new commission whose Artist or Client lacks writable lifecycle state without replacing request or selection RPCs. | `account-lifecycle-hardening.sql`, `commission-request-concurrency-hardening.sql`, `commission-post-symmetric-selection.sql` | function: public.is_account_writable(uuid); trigger function: public.require_writable_commission_participants(); trigger: commissions_require_writable_participants ON public.commissions; effects: function and trigger only; existing commission rows are untouched | Transactional prerequisite check; rerunnable trigger replacement; test both participant roles and deletion-request states in staging. |
 | 84 | `account-lifecycle-active-check-rpc-recovery.sql` | Account lifecycle recovery | Restores `is_my_account_active()` only after the full lifecycle protections are already installed and the RPC is confirmed missing. | `account_lifecycle`, `is_my_account_writable()`, `guard_account_write()`, restrictive profile policy and profile write-guard trigger | function: public.is_my_account_active(); effects: SECURITY DEFINER function replacement, ACL, PostgREST schema notification; no table or account-state changes | Narrow recovery only; prerequisite block aborts if base lifecycle protections are absent. Do not use in place of `account-lifecycle-hardening.sql`. |
 
