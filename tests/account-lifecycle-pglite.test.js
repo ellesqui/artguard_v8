@@ -232,6 +232,14 @@ function extractFunctionDefinition(sql, functionName) {
   return sql.slice(start, end + 3);
 }
 
+function extractInitialProvisioningBlock(sql) {
+  const start = sql.indexOf('do $$');
+  assert.notEqual(start, -1, 'Missing first-install provisioning block');
+  const end = sql.indexOf('$$;', start);
+  assert.notEqual(end, -1, 'Unterminated first-install provisioning block');
+  return sql.slice(start, end + 3);
+}
+
 async function applyMigration(db, file) {
   const sql = await readFile(resolve(root, 'supabase', file), 'utf8');
   await db.exec(sql);
@@ -389,7 +397,7 @@ test('account lifecycle and commission integrations use complete PGlite dependen
 
     await applyMigration(db, 'account-lifecycle-active-check-readonly.sql');
     await applyMigration(db, 'account-lifecycle-commission-integration.sql');
-    await applyMigration(db, 'account-deletion-admin-review.sql');
+    await db.exec(extractInitialProvisioningBlock(ownerRpcMigrationSql));
     await db.exec(`
       create table public.platform_staff_memberships (
         user_id uuid primary key,
@@ -1196,6 +1204,26 @@ test('account lifecycle and commission integrations use complete PGlite dependen
     await db.query(
       `update public.commissions set client_id = $1::uuid where order_ref = 'existing-active-commission'`,
       [ids.secondClient],
+    );
+    await db.query(
+      `update public.account_lifecycle
+       set status = 'DEACTIVATED', deactivated_at = now()
+       where user_id = $1::uuid`,
+      [ids.reviewArtist],
+    );
+    await expectRejected(
+      asUser(
+        db,
+        ids.owner,
+        `select public.review_account_deletion_request('${requestId}', 'APPROVED', 'Account is inactive')`,
+      ),
+      /not eligible for deletion approval/i,
+    );
+    await db.query(
+      `update public.account_lifecycle
+       set status = 'ACTIVE', deactivated_at = null
+       where user_id = $1::uuid`,
+      [ids.reviewArtist],
     );
     const inReviewWritable = await asUser(
       db,

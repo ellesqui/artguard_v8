@@ -2,10 +2,280 @@ begin;
 
 do $$
 declare
+  v_review_table oid := to_regclass('public.account_deletion_request_reviews');
+  v_review_columns text[];
+  v_review_constraints text[];
+  v_review_indexes text[];
+  v_definition text;
+  v_status_constraint oid;
+  v_status_index record;
+begin
+  if to_regclass('public.account_deletion_requests') is null then
+    raise exception 'Account deletion review requires public.account_deletion_requests';
+  end if;
+
+  if v_review_table is null then
+    create table public.account_deletion_request_reviews (
+      id uuid not null default gen_random_uuid(),
+      request_id uuid not null,
+      reviewer_id uuid not null,
+      action text not null,
+      reason text,
+      created_at timestamptz not null default clock_timestamp(),
+      constraint account_deletion_request_reviews_pkey primary key (id),
+      constraint account_deletion_request_reviews_request_id_fkey
+        foreign key (request_id)
+        references public.account_deletion_requests(id)
+        on delete restrict,
+      constraint account_deletion_request_reviews_action_check
+        check (action in ('IN_REVIEW', 'APPROVED', 'REJECTED')),
+      constraint account_deletion_request_reviews_decision_reason_check
+        check (action = 'IN_REVIEW' or nullif(btrim(reason), '') is not null),
+      constraint account_deletion_request_reviews_reason_length_check
+        check (reason is null or char_length(reason) <= 2000)
+    );
+    create unique index account_deletion_request_reviews_request_action_idx
+      on public.account_deletion_request_reviews(request_id, action);
+    create index account_deletion_request_reviews_request_created_idx
+      on public.account_deletion_request_reviews(request_id, created_at, id);
+    alter table public.account_deletion_request_reviews enable row level security;
+    alter table public.account_deletion_request_reviews owner to postgres;
+    revoke all on public.account_deletion_request_reviews from public, anon, authenticated;
+    grant all on public.account_deletion_request_reviews to service_role;
+  else
+    select array_agg(column_name::text order by ordinal_position)
+      into v_review_columns
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'account_deletion_request_reviews';
+    if v_review_columns is distinct from array['id', 'request_id', 'reviewer_id', 'action', 'reason', 'created_at']::text[] then
+      raise exception 'Existing account deletion review table has an incompatible column set';
+    end if;
+
+    if exists (
+      select 1
+      from (values
+        ('id', 'uuid', 'NO', 'gen_random_uuid()'),
+        ('request_id', 'uuid', 'NO', null),
+        ('reviewer_id', 'uuid', 'NO', null),
+        ('action', 'text', 'NO', null),
+        ('reason', 'text', 'YES', null),
+        ('created_at', 'timestamp with time zone', 'NO', 'clock_timestamp()')
+      ) as expected(column_name, data_type, is_nullable, column_default)
+      left join information_schema.columns as actual
+        on actual.table_schema = 'public'
+       and actual.table_name = 'account_deletion_request_reviews'
+       and actual.column_name = expected.column_name
+      where actual.column_name is null
+        or actual.data_type <> expected.data_type
+        or actual.is_nullable <> expected.is_nullable
+        or (
+          expected.column_default is not null
+          and lower(regexp_replace(actual.column_default, '\s+', '', 'g'))
+            <> lower(regexp_replace(expected.column_default, '\s+', '', 'g'))
+        )
+        or (expected.column_default is null and actual.column_default is not null)
+    ) then
+      raise exception 'Existing account deletion review table has incompatible column types, nullability, or defaults';
+    end if;
+
+    select array_agg(conname::text order by conname)
+      into v_review_constraints
+    from pg_constraint
+    where conrelid = v_review_table;
+    if v_review_constraints is distinct from array[
+      'account_deletion_request_reviews_action_check',
+      'account_deletion_request_reviews_decision_reason_check',
+      'account_deletion_request_reviews_pkey',
+      'account_deletion_request_reviews_reason_length_check',
+      'account_deletion_request_reviews_request_id_fkey'
+    ]::text[] then
+      raise exception 'Existing account deletion review table has incompatible constraints';
+    end if;
+
+    if not exists (
+      select 1 from pg_constraint
+      where conrelid = v_review_table
+        and conname = 'account_deletion_request_reviews_pkey'
+        and contype = 'p'
+        and conkey = array[(select attnum from pg_attribute where attrelid = v_review_table and attname = 'id')]::smallint[]
+    ) or not exists (
+      select 1 from pg_constraint
+      where conrelid = v_review_table
+        and conname = 'account_deletion_request_reviews_request_id_fkey'
+        and contype = 'f'
+        and confrelid = 'public.account_deletion_requests'::regclass
+        and confdeltype = 'r'
+        and conkey = array[(select attnum from pg_attribute where attrelid = v_review_table and attname = 'request_id')]::smallint[]
+        and confkey = array[(select attnum from pg_attribute where attrelid = 'public.account_deletion_requests'::regclass and attname = 'id')]::smallint[]
+    ) then
+      raise exception 'Existing account deletion review primary or foreign key is incompatible';
+    end if;
+
+    if not exists (
+      select 1 from pg_constraint
+      where conrelid = v_review_table
+        and conname = 'account_deletion_request_reviews_action_check'
+        and contype = 'c'
+        and lower(regexp_replace(pg_get_constraintdef(oid), '\s+', '', 'g'))
+          = 'check((action=any(array[''in_review''::text,''approved''::text,''rejected''::text])))'
+    ) or not exists (
+      select 1 from pg_constraint
+      where conrelid = v_review_table
+        and conname = 'account_deletion_request_reviews_decision_reason_check'
+        and contype = 'c'
+        and lower(regexp_replace(pg_get_constraintdef(oid), '\s+', '', 'g'))
+          = 'check(((action=''in_review''::text)or(nullif(btrim(reason),''''::text)isnotnull)))'
+    ) or not exists (
+      select 1 from pg_constraint
+      where conrelid = v_review_table
+        and conname = 'account_deletion_request_reviews_reason_length_check'
+        and contype = 'c'
+        and lower(regexp_replace(pg_get_constraintdef(oid), '\s+', '', 'g'))
+          = 'check(((reasonisnull)or(char_length(reason)<=2000)))'
+    ) then
+      raise exception 'Existing account deletion review checks are incompatible';
+    end if;
+
+    select array_agg(index_class.relname order by index_class.relname)
+      into v_review_indexes
+    from pg_index as index
+    join pg_class as index_class on index_class.oid = index.indexrelid
+    where index.indrelid = v_review_table;
+    if v_review_indexes is distinct from array[
+      'account_deletion_request_reviews_pkey',
+      'account_deletion_request_reviews_request_action_idx',
+      'account_deletion_request_reviews_request_created_idx'
+    ]::text[] then
+      raise exception 'Existing account deletion review table has incompatible indexes';
+    end if;
+
+    if not exists (
+      select 1 from pg_index as index
+      where index.indrelid = v_review_table
+        and index.indexrelid = 'public.account_deletion_request_reviews_request_action_idx'::regclass
+        and index.indisunique
+        and index.indisvalid
+        and index.indisready
+        and index.indpred is null
+        and (select amname from pg_am where oid = (select relam from pg_class where oid = index.indexrelid)) = 'btree'
+        and index.indkey::text = (
+          select string_agg(attnum::text, ' ' order by ordinal)
+          from unnest(array[
+            (select attnum from pg_attribute where attrelid = v_review_table and attname = 'request_id'),
+            (select attnum from pg_attribute where attrelid = v_review_table and attname = 'action')
+          ]::smallint[]) with ordinality as expected(attnum, ordinal)
+        )
+    ) or not exists (
+      select 1 from pg_index as index
+      where index.indrelid = v_review_table
+        and index.indexrelid = 'public.account_deletion_request_reviews_request_created_idx'::regclass
+        and not index.indisunique
+        and index.indisvalid
+        and index.indisready
+        and index.indpred is null
+        and (select amname from pg_am where oid = (select relam from pg_class where oid = index.indexrelid)) = 'btree'
+        and index.indkey::text = (
+          select string_agg(attnum::text, ' ' order by ordinal)
+          from unnest(array[
+            (select attnum from pg_attribute where attrelid = v_review_table and attname = 'request_id'),
+            (select attnum from pg_attribute where attrelid = v_review_table and attname = 'created_at'),
+            (select attnum from pg_attribute where attrelid = v_review_table and attname = 'id')
+          ]::smallint[]) with ordinality as expected(attnum, ordinal)
+        )
+    ) then
+      raise exception 'Existing account deletion review indexes are incompatible';
+    end if;
+
+    if not exists (
+      select 1 from pg_class where oid = v_review_table
+        and relrowsecurity
+        and pg_get_userbyid(relowner) = 'postgres'
+    ) or exists (
+      select 1 from pg_policy where polrelid = v_review_table
+    ) or has_table_privilege('anon', v_review_table, 'SELECT')
+      or has_table_privilege('authenticated', v_review_table, 'SELECT')
+      or not has_table_privilege('service_role', v_review_table, 'SELECT')
+      or not has_table_privilege('service_role', v_review_table, 'INSERT')
+      or not has_table_privilege('service_role', v_review_table, 'UPDATE')
+      or not has_table_privilege('service_role', v_review_table, 'DELETE')
+      or not has_table_privilege('service_role', v_review_table, 'TRUNCATE')
+      or not has_table_privilege('service_role', v_review_table, 'REFERENCES')
+      or not has_table_privilege('service_role', v_review_table, 'TRIGGER')
+      or exists (
+        select 1
+        from pg_attribute as attribute,
+             unnest(array['SELECT', 'INSERT', 'UPDATE', 'REFERENCES']) as privilege(name)
+        where attribute.attrelid = v_review_table
+          and attribute.attnum > 0
+          and (
+            has_column_privilege('anon', v_review_table, attribute.attname, privilege.name)
+            or has_column_privilege('authenticated', v_review_table, attribute.attname, privilege.name)
+          )
+      ) then
+      raise exception 'Existing account deletion review table RLS or privileges are incompatible';
+    end if;
+  end if;
+
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.account_deletion_requests'::regclass
+      and conname = 'account_deletion_requests_status_check'
+  ) then
+    alter table public.account_deletion_requests
+      add constraint account_deletion_requests_status_check
+      check (status in ('PENDING', 'IN_REVIEW', 'APPROVED', 'REJECTED', 'COMPLETED', 'CANCELLED'));
+  else
+    select oid into v_status_constraint
+    from pg_constraint
+    where conrelid = 'public.account_deletion_requests'::regclass
+      and conname = 'account_deletion_requests_status_check'
+      and contype = 'c';
+    if v_status_constraint is null
+      or lower(regexp_replace(pg_get_constraintdef(v_status_constraint), '\s+', '', 'g'))
+        <> 'check((status=any(array[''pending''::text,''in_review''::text,''approved''::text,''rejected''::text,''completed''::text,''cancelled''::text])))' then
+      raise exception 'Existing account deletion request status constraint is incompatible';
+    end if;
+  end if;
+
+  if to_regclass('public.account_deletion_requests_one_open_per_user_idx') is null then
+    create unique index account_deletion_requests_one_open_per_user_idx
+      on public.account_deletion_requests(user_id)
+      where status in ('PENDING', 'IN_REVIEW', 'APPROVED');
+  else
+    select index.indisunique,
+           index.indisvalid,
+           index.indisready,
+           index.indpred,
+           index.indkey::text,
+           pg_get_expr(index.indpred, index.indrelid) as predicate,
+           access_method.amname
+      into v_status_index
+    from pg_index as index
+    join pg_class as index_class on index_class.oid = index.indexrelid
+    join pg_am as access_method on access_method.oid = index_class.relam
+    where index.indexrelid = 'public.account_deletion_requests_one_open_per_user_idx'::regclass;
+    v_definition := lower(regexp_replace(coalesce(v_status_index.predicate, ''), '\s+', '', 'g'));
+    if v_status_index.indisunique is not true
+      or v_status_index.indisvalid is not true
+      or v_status_index.indisready is not true
+      or v_status_index.amname <> 'btree'
+      or v_status_index.indkey::text <> (select attnum::text from pg_attribute
+        where attrelid = 'public.account_deletion_requests'::regclass and attname = 'user_id')
+      or v_definition <> '(status=any(array[''pending''::text,''in_review''::text,''approved''::text]))' then
+      raise exception 'Existing open account deletion request index is incompatible';
+    end if;
+  end if;
+end;
+$$;
+
+do $$
+declare
   v_dependency record;
   v_argument_names text[];
   v_argument_modes "char"[];
   v_argument_types oid[];
+  v_function_arguments text;
   v_return_type oid;
   v_default_argument_count smallint;
   v_function oid;
@@ -16,6 +286,7 @@ declare
   v_writable_account_definition text;
   v_commission_insert_guard_definition text;
   v_table_name text;
+  v_column_name text;
   v_privilege text;
 begin
   if to_regclass('public.profiles') is null
@@ -137,7 +408,7 @@ begin
     raise exception 'New commissions must validate both participants through the lifecycle-locking account-writable helper';
   end if;
 
-  foreach v_table_name in array array['commissions', 'commission_payments', 'commission_posts', 'commission_post_applications']
+  foreach v_table_name in array array['profiles', 'commissions', 'commission_payments', 'commission_posts', 'commission_post_applications']
   loop
     if not exists (
       select 1
@@ -386,10 +657,14 @@ begin
     select 1
     from pg_policy as policy
     where policy.polrelid = 'public.account_deletion_requests'::regclass
-      and policy.polcmd in ('r', '*')
-      and ('authenticated'::regrole::oid = any(policy.polroles) or 0::oid = any(policy.polroles))
-      and position('user_id' in lower(coalesce(pg_get_expr(policy.polqual, policy.polrelid), ''))) > 0
-      and position('auth.uid()' in lower(coalesce(pg_get_expr(policy.polqual, policy.polrelid), ''))) > 0
+      and policy.polcmd = 'r'
+      and policy.polroles = array['authenticated'::regrole::oid]
+      and lower(regexp_replace(
+        regexp_replace(coalesce(pg_get_expr(policy.polqual, policy.polrelid), ''), '^\((.*)\)$', '\1'),
+        '\s+',
+        '',
+        'g'
+      )) = 'user_id=auth.uid()'
   ) then
     raise exception 'Account deletion requests require the existing authenticated own-request SELECT policy';
   end if;
@@ -400,9 +675,15 @@ begin
     where policy.polrelid = 'public.account_deletion_requests'::regclass
       and policy.polcmd in ('r', '*')
       and ('authenticated'::regrole::oid = any(policy.polroles) or 0::oid = any(policy.polroles))
-      and (
-        position('user_id' in lower(coalesce(pg_get_expr(policy.polqual, policy.polrelid), ''))) = 0
-        or position('auth.uid()' in lower(coalesce(pg_get_expr(policy.polqual, policy.polrelid), ''))) = 0
+      and not (
+        policy.polcmd = 'r'
+        and policy.polroles = array['authenticated'::regrole::oid]
+        and lower(regexp_replace(
+          regexp_replace(coalesce(pg_get_expr(policy.polqual, policy.polrelid), ''), '^\((.*)\)$', '\1'),
+          '\s+',
+          '',
+          'g'
+        )) = 'user_id=auth.uid()'
       )
   ) then
     raise exception 'Account deletion requests cannot have a broader SELECT policy for authenticated users';
@@ -432,6 +713,67 @@ begin
       end if;
     end loop;
   end loop;
+
+  foreach v_column_name in array array['status', 'requested_at', 'reviewed_at', 'completed_at']
+  loop
+    if not has_column_privilege(
+      'authenticated',
+      'public.account_deletion_requests',
+      v_column_name,
+      'SELECT'
+    ) then
+      raise exception 'Authenticated must retain the existing SELECT grant on public.account_deletion_requests.%', v_column_name;
+    end if;
+  end loop;
+
+  if exists (
+    select 1
+    from pg_attribute as attribute,
+         unnest(array['SELECT', 'INSERT', 'UPDATE', 'REFERENCES']) as privilege(name)
+    where attribute.attrelid in (
+      'public.account_lifecycle'::regclass,
+      'public.account_deletion_requests'::regclass
+    )
+      and attribute.attnum > 0
+      and (
+        has_column_privilege('anon', attribute.attrelid, attribute.attname, privilege.name)
+        or (
+          attribute.attrelid = 'public.account_lifecycle'::regclass
+          and has_column_privilege('authenticated', attribute.attrelid, attribute.attname, privilege.name)
+        )
+        or (
+          attribute.attrelid = 'public.account_deletion_requests'::regclass
+          and has_column_privilege('authenticated', attribute.attrelid, attribute.attname, privilege.name)
+          and (
+            privilege.name <> 'SELECT'
+            or attribute.attname not in ('status', 'requested_at', 'reviewed_at', 'completed_at')
+          )
+        )
+      )
+  ) then
+    raise exception 'Sensitive account lifecycle column privileges are incompatible with the verified Original grants';
+  end if;
+
+  if exists (
+    select 1
+    from pg_proc as proc
+    where proc.pronamespace = 'public'::regnamespace
+      and proc.proname in (
+        'list_account_deletion_requests_for_admin',
+        'get_account_deletion_request_review',
+        'review_account_deletion_request'
+      )
+      and not (
+        (proc.proname = 'list_account_deletion_requests_for_admin'
+          and pg_get_function_identity_arguments(proc.oid) = '')
+        or (proc.proname = 'get_account_deletion_request_review'
+          and pg_get_function_identity_arguments(proc.oid) = 'p_request_id uuid')
+        or (proc.proname = 'review_account_deletion_request'
+          and pg_get_function_identity_arguments(proc.oid) = 'p_request_id uuid, p_action text, p_reason text')
+      )
+  ) then
+    raise exception 'Unexpected overload of an account deletion review RPC exists';
+  end if;
 
   select to_regprocedure('public.list_platform_staff()')::oid
     into v_function;
@@ -495,56 +837,67 @@ begin
 
   select to_regprocedure('public.list_account_deletion_requests_for_admin()')::oid
     into v_function;
-  if v_function is null then
-    raise exception 'Expected existing public.list_account_deletion_requests_for_admin() function is missing';
-  end if;
-  select proc.proargnames, proc.proargmodes, proc.proallargtypes, proc.prorettype
-    into v_argument_names, v_argument_modes, v_argument_types, v_return_type
-  from pg_proc as proc
-  where proc.oid = v_function;
-  if v_argument_names is distinct from array[
-      'request_id', 'requester_name', 'requester_username', 'requester_role',
-      'status', 'requested_at'
-    ]::text[]
-    or v_argument_modes is distinct from array[
-      't'::"char", 't'::"char", 't'::"char", 't'::"char", 't'::"char", 't'::"char"
-    ]::"char"[]
-    or v_argument_types is distinct from array[
-      'uuid'::regtype::oid, 'text'::regtype::oid, 'text'::regtype::oid,
-      'text'::regtype::oid, 'text'::regtype::oid, 'timestamptz'::regtype::oid
-    ]::oid[]
-    or v_return_type <> 'record'::regtype::oid then
-    raise exception 'Existing public.list_account_deletion_requests_for_admin() return contract does not match the expected contract';
+  if v_function is not null then
+    select proc.proargnames, proc.proargmodes, proc.proallargtypes, proc.prorettype
+      into v_argument_names, v_argument_modes, v_argument_types, v_return_type
+    from pg_proc as proc
+    where proc.oid = v_function;
+    if v_argument_names is distinct from array[
+        'request_id', 'requester_name', 'requester_username', 'requester_role',
+        'status', 'requested_at'
+      ]::text[]
+      or v_argument_modes is distinct from array[
+        't'::"char", 't'::"char", 't'::"char", 't'::"char", 't'::"char", 't'::"char"
+      ]::"char"[]
+      or v_argument_types is distinct from array[
+        'uuid'::regtype::oid, 'text'::regtype::oid, 'text'::regtype::oid,
+        'text'::regtype::oid, 'text'::regtype::oid, 'timestamptz'::regtype::oid
+      ]::oid[]
+      or v_return_type <> 'record'::regtype::oid then
+      raise exception 'Existing public.list_account_deletion_requests_for_admin() return contract does not match the expected contract';
+    end if;
   end if;
 
   select to_regprocedure('public.get_account_deletion_request_review(uuid)')::oid
     into v_function;
-  if v_function is null then
-    raise exception 'Expected existing public.get_account_deletion_request_review(uuid) function is missing';
-  end if;
-  select proc.proargnames, proc.prorettype, proc.pronargdefaults
-    into v_argument_names, v_return_type, v_default_argument_count
-  from pg_proc as proc
-  where proc.oid = v_function;
-  if v_argument_names is distinct from array['p_request_id']::text[]
-    or v_return_type <> 'jsonb'::regtype::oid
-    or v_default_argument_count <> 0 then
-    raise exception 'Existing public.get_account_deletion_request_review(uuid) contract does not match the expected contract';
+  if v_function is not null then
+    select proc.proargnames, proc.proargmodes, proc.proargtypes::oid[],
+           proc.prorettype, proc.pronargdefaults, pg_get_function_arguments(proc.oid)
+      into v_argument_names, v_argument_modes, v_argument_types,
+           v_return_type, v_default_argument_count, v_function_arguments
+    from pg_proc as proc
+    where proc.oid = v_function;
+    if v_argument_names is distinct from array['p_request_id']::text[]
+      or v_argument_modes is not null
+      or cardinality(v_argument_types) <> 1
+      or v_argument_types[0] <> 'uuid'::regtype::oid
+      or v_return_type <> 'jsonb'::regtype::oid
+      or v_default_argument_count <> 0
+      or v_function_arguments <> 'p_request_id uuid' then
+      raise exception 'Existing public.get_account_deletion_request_review(uuid) contract does not match the expected contract';
+    end if;
   end if;
 
   select to_regprocedure('public.review_account_deletion_request(uuid, text, text)')::oid
     into v_function;
-  if v_function is null then
-    raise exception 'Expected existing public.review_account_deletion_request(uuid, text, text) function is missing';
-  end if;
-  select proc.proargnames, proc.prorettype, proc.pronargdefaults
-    into v_argument_names, v_return_type, v_default_argument_count
-  from pg_proc as proc
-  where proc.oid = v_function;
-  if v_argument_names is distinct from array['p_request_id', 'p_action', 'p_reason']::text[]
-    or v_return_type <> 'jsonb'::regtype::oid
-    or v_default_argument_count <> 1 then
-    raise exception 'Existing public.review_account_deletion_request(uuid, text, text) contract does not match the expected contract';
+  if v_function is not null then
+    select proc.proargnames, proc.proargmodes, proc.proargtypes::oid[],
+           proc.prorettype, proc.pronargdefaults, pg_get_function_arguments(proc.oid)
+      into v_argument_names, v_argument_modes, v_argument_types,
+           v_return_type, v_default_argument_count, v_function_arguments
+    from pg_proc as proc
+    where proc.oid = v_function;
+    if v_argument_names is distinct from array['p_request_id', 'p_action', 'p_reason']::text[]
+      or v_argument_modes is not null
+      or cardinality(v_argument_types) <> 3
+      or v_argument_types[0] <> 'uuid'::regtype::oid
+      or v_argument_types[1] <> 'text'::regtype::oid
+      or v_argument_types[2] <> 'text'::regtype::oid
+      or v_return_type <> 'jsonb'::regtype::oid
+      or v_default_argument_count <> 1
+      or v_function_arguments <> 'p_request_id uuid, p_action text, p_reason text DEFAULT NULL::text' then
+      raise exception 'Existing public.review_account_deletion_request(uuid, text, text) contract does not match the expected contract';
+    end if;
   end if;
 end;
 $$;
@@ -779,6 +1132,7 @@ declare
   v_admin_id uuid := auth.uid();
   v_requester_id uuid;
   v_locked_requester_id uuid;
+  v_lifecycle_status text;
   v_status text;
   v_reason text := nullif(btrim(p_reason), '');
   v_reviewed_at timestamptz := clock_timestamp();
@@ -809,13 +1163,17 @@ begin
   end if;
 
   -- Match the account-write guards' lifecycle-row lock before checking work.
-  perform 1
+  select lifecycle.status
+    into v_lifecycle_status
   from public.account_lifecycle as lifecycle
   where lifecycle.user_id = v_requester_id
   for update;
 
   if not found then
     raise exception 'Account lifecycle record not found';
+  end if;
+  if v_lifecycle_status is distinct from 'ACTIVE' then
+    raise exception 'Account is not eligible for deletion approval';
   end if;
 
   select request.user_id, request.status

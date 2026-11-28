@@ -15,10 +15,6 @@ const rpcFixMigrationSql = await readFile(
   new URL('../supabase/migrations/20261129000113_staff_and_account_deletion_owner_rpc_fixes.sql', import.meta.url),
   'utf8',
 );
-const accountDeletionReviewSql = await readFile(
-  new URL('../supabase/account-deletion-admin-review.sql', import.meta.url),
-  'utf8',
-);
 const accountLifecycleHardeningSql = await readFile(
   new URL('../supabase/account-lifecycle-hardening.sql', import.meta.url),
   'utf8',
@@ -66,6 +62,7 @@ const ids = {
   newArtist: '81000000-0000-4000-8000-000000000007',
   newClient: '81000000-0000-4000-8000-000000000008',
   profileAttacker: '81000000-0000-4000-8000-000000000009',
+  ordinaryArtist: '81000000-0000-4000-8000-000000000010',
 };
 
 const fixtureSql = `
@@ -220,7 +217,8 @@ insert into auth.users (id, email, email_confirmed_at) values
   ('${ids.pendingArtist}', 'artist@example.test', '2026-01-01T00:00:00Z'),
   ('${ids.newArtist}', 'new-artist@example.test', '2026-01-01T00:00:00Z'),
   ('${ids.newClient}', 'new-client@example.test', '2026-01-01T00:00:00Z'),
-  ('${ids.profileAttacker}', 'profile-attacker@example.test', '2026-01-01T00:00:00Z');
+  ('${ids.profileAttacker}', 'profile-attacker@example.test', '2026-01-01T00:00:00Z'),
+  ('${ids.ordinaryArtist}', 'ordinary-artist@example.test', '2026-01-01T00:00:00Z');
 insert into public.profiles (
   id, name, username, role, is_admin, artist_verification_status, artist_verification_artwork_id
 ) values
@@ -229,7 +227,8 @@ insert into public.profiles (
   ('${ids.moderator}', 'Moderator', 'moderator', 'client', false, 'not_started', null),
   ('${ids.ordinary}', 'Ordinary User', 'ordinary', 'client', false, 'not_started', null),
   ('${ids.unconfirmed}', 'Unconfirmed User', 'unconfirmed', 'client', false, 'not_started', null),
-  ('${ids.pendingArtist}', 'Pending Artist', 'pending-artist', 'artist', false, 'pending', '${ids.verificationArtwork}');
+  ('${ids.pendingArtist}', 'Pending Artist', 'pending-artist', 'artist', false, 'pending', '${ids.verificationArtwork}'),
+  ('${ids.ordinaryArtist}', 'Ordinary Artist', 'ordinary-artist', 'artist', false, 'not_started', null);
 insert into public.account_lifecycle (user_id, status)
 select id, 'ACTIVE' from public.profiles;
 `;
@@ -294,8 +293,13 @@ function extractFunctionDefinition(sql, functionName) {
 }
 
 async function installLifecycleWriteGuards(db) {
+  await db.exec(extractFunctionDefinition(accountLifecycleHardeningSql, 'is_my_account_writable'));
+  await db.exec(extractFunctionDefinition(accountLifecycleHardeningSql, 'request_my_account_deletion'));
   await db.exec(extractFunctionDefinition(accountLifecycleHardeningSql, 'guard_account_write'));
   await db.exec(`
+    create trigger artguard_account_write_guard
+    before update or delete on public.profiles
+    for each row execute function public.guard_account_write();
     create trigger artguard_account_write_guard
     before insert or update or delete on public.commissions
     for each row execute function public.guard_account_write();
@@ -312,7 +316,7 @@ async function installLifecycleWriteGuards(db) {
   await db.exec(accountLifecycleCommissionIntegrationSql);
 }
 
-async function prepareDatabase(t) {
+async function prepareOriginalBaseline(t) {
   const db = new PGlite();
   t.after(() => db.close());
   await db.exec(fixtureSql);
@@ -320,10 +324,145 @@ async function prepareDatabase(t) {
   await db.exec(reportMigrationSql);
   await db.exec(extractFunctionDefinition(accountLifecycleHardeningSql, 'assert_account_has_no_active_work'));
   await installLifecycleWriteGuards(db);
-  await db.exec(accountDeletionReviewSql);
+  return db;
+}
+
+async function prepareDatabase(t) {
+  const db = await prepareOriginalBaseline(t);
   await db.exec(rpcFixMigrationSql);
   return db;
 }
+
+test('follow-up migration installs deletion-review objects on the Original baseline', async (t) => {
+  const db = await prepareOriginalBaseline(t);
+  const before = await db.query(`
+    select
+      to_regclass('public.account_deletion_request_reviews') as review_table,
+      to_regprocedure('public.list_account_deletion_requests_for_admin()') as list_rpc,
+      to_regprocedure('public.get_account_deletion_request_review(uuid)') as detail_rpc,
+      to_regprocedure('public.review_account_deletion_request(uuid, text, text)') as review_rpc
+  `);
+  assert.deepEqual(before.rows[0], {
+    review_table: null,
+    list_rpc: null,
+    detail_rpc: null,
+    review_rpc: null,
+  });
+
+  await db.exec(rpcFixMigrationSql);
+  const after = await db.query(`
+    select
+      to_regclass('public.account_deletion_request_reviews') is not null as review_table,
+      to_regprocedure('public.list_account_deletion_requests_for_admin()') is not null as list_rpc,
+      to_regprocedure('public.get_account_deletion_request_review(uuid)') is not null as detail_rpc,
+      to_regprocedure('public.review_account_deletion_request(uuid, text, text)') is not null as review_rpc,
+      (select relrowsecurity from pg_class where oid = 'public.account_deletion_request_reviews'::regclass) as review_rls
+  `);
+  assert.deepEqual(after.rows[0], {
+    review_table: true,
+    list_rpc: true,
+    detail_rpc: true,
+    review_rpc: true,
+    review_rls: true,
+  });
+  assert.equal(
+    (await db.query(`
+      select has_table_privilege('authenticated', 'public.account_deletion_request_reviews', 'SELECT') as allowed
+    `)).rows[0].allowed,
+    false,
+  );
+  await assert.rejects(
+    asUser(db, ids.founder, 'select * from public.account_deletion_request_reviews'),
+    /permission denied/i,
+  );
+
+  const request = await db.query(`
+    insert into public.account_deletion_requests (user_id)
+    values ('${ids.ordinary}')
+    returning id
+  `);
+  await db.query(`
+    insert into public.account_deletion_request_reviews (request_id, reviewer_id, action, reason)
+    values ($1::uuid, $2::uuid, 'IN_REVIEW', null)
+  `, [request.rows[0].id, ids.founder]);
+  await db.exec(rpcFixMigrationSql);
+  assert.equal((await db.query('select count(*)::integer as count from public.account_deletion_request_reviews')).rows[0].count, 1);
+});
+
+test('follow-up migration preserves incompatible pre-existing review objects and rolls back', async (t) => {
+  for (const incompatibleObject of ['review table', 'list RPC']) {
+    const db = await prepareOriginalBaseline(t);
+    if (incompatibleObject === 'review table') {
+      await db.exec('create table public.account_deletion_request_reviews (id uuid primary key)');
+    } else {
+      await db.exec(`
+        create function public.list_account_deletion_requests_for_admin()
+        returns table (request_id uuid, wrong_field text)
+        language sql as $$ select null::uuid, null::text where false $$;
+      `);
+    }
+
+    await assert.rejects(
+      db.exec(rpcFixMigrationSql),
+      incompatibleObject === 'review table'
+        ? /incompatible column set/i
+        : /return contract does not match/i,
+    );
+    await db.exec('rollback');
+    if (incompatibleObject === 'review table') {
+      const state = await db.query(`
+        select to_regclass('public.account_deletion_request_reviews') as table_name,
+               count(*) as columns
+        from information_schema.columns
+        where table_schema = 'public'
+          and table_name = 'account_deletion_request_reviews'
+      `);
+      assert.deepEqual(state.rows[0], { table_name: 'account_deletion_request_reviews', columns: 1 });
+    } else {
+      const state = await db.query(`
+        select to_regclass('public.account_deletion_request_reviews') as table_name,
+               proc.proargnames
+        from pg_proc as proc
+        where proc.oid = 'public.list_account_deletion_requests_for_admin()'::regprocedure
+      `);
+      assert.deepEqual(state.rows[0], {
+        table_name: null,
+        proargnames: ['request_id', 'wrong_field'],
+      });
+    }
+  }
+});
+
+test('sensitive account column grants match the Original baseline and fail closed on drift', async (t) => {
+  for (const scenario of [
+    {
+      name: 'additional authenticated column grant',
+      sql: 'grant select (id) on public.account_deletion_requests to authenticated',
+      error: /column privileges are incompatible/i,
+    },
+    {
+      name: 'missing expected authenticated grant',
+      sql: 'revoke select (status) on public.account_deletion_requests from authenticated',
+      error: /must retain the existing SELECT grant/i,
+    },
+    {
+      name: 'anonymous column grant',
+      sql: 'grant select (status) on public.account_deletion_requests to anon',
+      error: /column privileges are incompatible/i,
+    },
+  ]) {
+    const db = await prepareOriginalBaseline(t);
+    await db.exec(scenario.sql);
+
+    await assert.rejects(db.exec(rpcFixMigrationSql), scenario.error, scenario.name);
+    await db.exec('rollback');
+    assert.equal(
+      (await db.query(`select to_regclass('public.account_deletion_request_reviews') as review_table`)).rows[0].review_table,
+      null,
+      `${scenario.name} must not leave partial migration objects`,
+    );
+  }
+});
 
 test('Founder appoints and revokes staff; active membership controls each next operation', async (t) => {
   const db = await prepareDatabase(t);
@@ -610,6 +749,39 @@ test('Founder appoints and revokes staff; active membership controls each next o
   assert.equal(ownerRequestDetail.rows[0].detail.status, 'PENDING');
   assert.deepEqual(ownerRequestDetail.rows[0].detail.review_history, []);
 
+  await db.query(
+    `insert into public.account_deletion_requests (user_id) values ($1::uuid)`,
+    [ids.pendingArtist],
+  );
+  assert.equal(
+    (await db.query('select count(*)::integer as count from public.account_deletion_requests')).rows[0].count,
+    2,
+  );
+  const ownDeletionRequestColumns = await asUser(
+    db,
+    ids.ordinary,
+    'select status, requested_at, reviewed_at, completed_at from public.account_deletion_requests',
+  );
+  assert.equal(ownDeletionRequestColumns.rows.length, 1);
+  assert.deepEqual(Object.keys(ownDeletionRequestColumns.rows[0]), [
+    'status',
+    'requested_at',
+    'reviewed_at',
+    'completed_at',
+  ]);
+  assert.equal(ownDeletionRequestColumns.rows[0].status, 'PENDING');
+  assert.ok(ownDeletionRequestColumns.rows[0].requested_at);
+  assert.equal(ownDeletionRequestColumns.rows[0].reviewed_at, null);
+  assert.equal(ownDeletionRequestColumns.rows[0].completed_at, null);
+  await assert.rejects(
+    asUser(db, ids.ordinary, 'select * from public.account_deletion_requests'),
+    /permission denied/i,
+  );
+  await assert.rejects(
+    asAnonymous(db, 'select status from public.account_deletion_requests'),
+    /permission denied/i,
+  );
+
   await assert.rejects(
     asUser(
       db,
@@ -698,7 +870,7 @@ test('Founder appoints and revokes staff; active membership controls each next o
     'select public.get_account_deletion_request_review($1::uuid)',
     'select public.review_account_deletion_request($1::uuid, $2::text, $3::text)',
   ];
-  for (const nonOwnerId of [ids.admin, ids.moderator, ids.pendingArtist, ids.ordinary]) {
+  for (const nonOwnerId of [ids.admin, ids.moderator, ids.pendingArtist, ids.ordinaryArtist, ids.ordinary]) {
     await assert.rejects(asUser(db, nonOwnerId, deletionRpcCalls[0]), /Founder access required/i);
     await assert.rejects(asUser(db, nonOwnerId, deletionRpcCalls[1], [deletionRequestId]), /Founder access required/i);
     await assert.rejects(
@@ -758,6 +930,10 @@ test('Founder appoints and revokes staff; active membership controls each next o
      values ($1::uuid, 'New Client', 'new-client', 'client')`,
     [ids.newClient],
   );
+  await db.query(`
+    insert into public.account_lifecycle (user_id, status)
+    values ('${ids.newArtist}', 'ACTIVE'), ('${ids.newClient}', 'ACTIVE')
+  `);
   await asUser(
     db,
     ids.newArtist,
@@ -900,7 +1076,6 @@ test('Owner RPC follow-up fails closed when the predecessor Owner helper is unsa
   await db.exec(reportMigrationSql);
   await db.exec(extractFunctionDefinition(accountLifecycleHardeningSql, 'assert_account_has_no_active_work'));
   await installLifecycleWriteGuards(db);
-  await db.exec(accountDeletionReviewSql);
   await db.exec(`
     create or replace function public.is_current_user_platform_owner()
     returns boolean
@@ -938,7 +1113,6 @@ test('Owner RPC follow-up fails closed when a lifecycle write guard is missing',
   await db.exec(reportMigrationSql);
   await db.exec(extractFunctionDefinition(accountLifecycleHardeningSql, 'assert_account_has_no_active_work'));
   await installLifecycleWriteGuards(db);
-  await db.exec(accountDeletionReviewSql);
   await db.exec('drop trigger artguard_account_write_guard on public.commission_posts');
 
   await assert.rejects(

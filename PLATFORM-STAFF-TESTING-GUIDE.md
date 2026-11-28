@@ -7,8 +7,10 @@ Do not access Staging or reapply, repair, or redeploy the migration.
 
 The local follow-up
 `supabase/migrations/20261129000113_staff_and_account_deletion_owner_rpc_fixes.sql`
-is not applied. Do not include it in production execution until separately
-reviewed and approved.
+is not applied. It also creates the absent account-deletion review table and
+Owner-only RPCs on first installation. Do not include it in production
+execution until separately reviewed and approved; do not apply the standalone
+`supabase/account-deletion-admin-review.sql` file to Original.
 
 ## Safety and preparation
 

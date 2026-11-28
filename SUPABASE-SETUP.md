@@ -759,12 +759,13 @@ Recommended rollout:
    `supabase/account-lifecycle-active-check-readonly.sql` after verifying the
    live definition; do not rerun the full lifecycle migration solely for this
    correction. Then apply
-   `supabase/account-lifecycle-commission-integration.sql`, followed by
-   `supabase/account-deletion-admin-review.sql` after
-   `profile-access-expand.sql` and its `is_current_user_admin()` helper. The
-   commission integration must follow both the lifecycle migration and the
-   latest request/selection RPCs. It checks both parties on every new
-   commission insert without replacing those RPCs.
+   `supabase/account-lifecycle-commission-integration.sql` after both the
+   lifecycle migration and the latest request/selection RPCs. It checks both
+   parties on every new commission insert without replacing those RPCs. Do
+   not separately apply `supabase/account-deletion-admin-review.sql` to
+   Original: that standalone file is not recorded there and uses legacy Admin
+   authorization. The local timestamped follow-up migration below is the
+   reviewed path for first-installing the Owner-only review table and RPCs.
 6. Run the post-deployment catalog checks below and the isolated integration
    tests. Then perform the controlled production SQL rollout separately from
    this repository task; deploy/update the frontend only after
@@ -1108,17 +1109,20 @@ this migration does not create or fake a provider refund.
 
 Deletion is a private request, not an immediate hard delete. It is rejected
 until the same active-work checks pass, deduplicated while open, and readable
-only by the requesting account through RLS. The additive
-`supabase/account-deletion-admin-review.sql` migration requires both
-`account-lifecycle-hardening.sql` and the trusted
-`public.is_current_user_admin()` helper from `profile-access-expand.sql`. It
-adds the `IN_REVIEW` state and a private
-`account_deletion_request_reviews` audit table. Its Admin RPCs verify the
-caller server-side with the existing Admin helper; they expose only the
+only by the requesting account through RLS. The standalone local
+`supabase/account-deletion-admin-review.sql` file is not part of Original's
+recorded migration history and must not be used for this rollout. The
+timestamped follow-up
+`supabase/migrations/20261129000113_staff_and_account_deletion_owner_rpc_fixes.sql`
+creates the private `account_deletion_request_reviews` table when absent,
+validates it if already present, and installs Owner-only list/detail/review
+RPCs. It requires the already deployed active platform Owner helper,
+account-lifecycle guards, and active-work guard. The RPCs expose only the
 requester's name, username, role, relevant business-state counts, and review
 history, not messages or unrelated profile data. Review transitions are
 `PENDING` → `IN_REVIEW` → `APPROVED` or `REJECTED`; final decision reasons
-are required and each transition records the Admin and timestamp.
+are required and each transition records the Owner and timestamp. The
+follow-up has not been applied and must be reviewed separately.
 
 The Admin review UI records a decision only. An approved request remains
 blocked from new protected writes and awaits a separate authorized retention
