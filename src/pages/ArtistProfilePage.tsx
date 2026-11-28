@@ -98,6 +98,7 @@ export function ArtistProfilePage() {
   const [reportTarget, setReportTarget] = useState<ReportSubmissionTarget | null>(null);
   const [startingConversation, setStartingConversation] = useState(false);
   const [messageError, setMessageError] = useState<string>();
+  const [artistProfileTab, setArtistProfileTab] = useState<'posts' | 'portfolio'>('posts');
   const coverFileInputRef = useRef<HTMLInputElement>(null);
   const [coverDraft, setCoverDraft] = useState<{ file: File; previewUrl: string }>();
   const [savedCoverUrl, setSavedCoverUrl] = useState<string>();
@@ -959,7 +960,7 @@ export function ArtistProfilePage() {
     >
       <div className="artist-profile-hero">
       {coverBanner}
-        <section className={`artist-profile-header${isSelf ? ' profile-self-header' : ''}`} aria-label="Artist profile">
+        <section className="artist-profile-header" aria-label="Artist profile">
           <div className="artist-profile-info">
             <div className="artist-profile-identity">
               <ProfileAvatar
@@ -986,7 +987,14 @@ export function ArtistProfilePage() {
                 </div>
                 <div className="profile-username-row artist-profile-username-row">
                   <span className="profile-username">{profile.handle}</span>
-                  <span className="profile-role-badge">Artist</span>
+                  {isSelf && user?.isAdmin ? (
+                    <span className="profile-role-badge profile-role-badge--admin" aria-label="Admin account" title="Admin account">
+                      Admin
+                      <Icon name="check-circle" />
+                    </span>
+                  ) : (
+                    <span className="profile-role-badge">Artist</span>
+                  )}
                 </div>
               </div>
             </div>
@@ -1027,11 +1035,28 @@ export function ArtistProfilePage() {
 
       <div className="artist-profile-layout-content">
         <main className="artist-profile-main">
-          <nav className="artist-profile-mobile-tabs" aria-label="Profile sections">
-            <a href="#artist-public-posts">Posts</a>
-            <a href="#artist-protected-portfolio">Portfolio</a>
-            <a href="#artist-overview-reviews">Reviews</a>
-          </nav>
+          {profile.source === 'supabase' && (
+            <div className="artist-profile-section-tabs" role="tablist" aria-label="Profile sections">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={artistProfileTab === 'posts'}
+                className={`btn btn-sm ${artistProfileTab === 'posts' ? 'btn-primary' : 'btn-ghost'}`}
+                onClick={() => setArtistProfileTab('posts')}
+              >
+                Posts
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={artistProfileTab === 'portfolio'}
+                className={`btn btn-sm ${artistProfileTab === 'portfolio' ? 'btn-primary' : 'btn-ghost'}`}
+                onClick={() => setArtistProfileTab('portfolio')}
+              >
+                Portfolio
+              </button>
+            </div>
+          )}
 
         {profile.source === 'mock' && <div className="row-between" style={{ marginBottom: 10 }}>
           <span className="section-title">Protected Portfolio</span>
@@ -1043,7 +1068,7 @@ export function ArtistProfilePage() {
           ))}
         </div>}
 
-        {isSupabaseConfigured && (profile.source === 'supabase' || (isSelf && user?.role === 'artist')) && (
+        {isSupabaseConfigured && (profile.source === 'supabase' || (isSelf && user?.role === 'artist')) && artistProfileTab === 'posts' && (
           <section className="artist-public-posts" id="artist-public-posts" aria-labelledby="artist-public-posts-title">
             <div className="row-between artist-public-posts-heading">
               <span id="artist-public-posts-title" className="section-title">Public Commission Posts</span>
@@ -1201,7 +1226,7 @@ export function ArtistProfilePage() {
           </section>
         )}
 
-        {profile.source === 'supabase' && <div id="artist-protected-portfolio" className="artist-protected-portfolio-section">
+        {profile.source === 'supabase' && artistProfileTab === 'portfolio' && <div id="artist-protected-portfolio" className="artist-protected-portfolio-section">
           <div className="row-between artist-protected-portfolio-heading">
             <span className="section-title">Protected Portfolio</span>
             <Icon name="grid" style={{ width: 14, height: 14, stroke: 'var(--ag-text-low)' }} />

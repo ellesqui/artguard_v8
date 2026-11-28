@@ -797,7 +797,7 @@ export function ClientProfilePage() {
       >
         <div className="client-profile-hero">
           {coverBanner}
-          <section className="client-profile-identity-card profile-self-header" aria-label="Client profile">
+          <section className="client-profile-identity-card" aria-label="Client profile">
             <div className="client-profile-identity-body">
               <div className="client-profile-identity">
                 <ProfileAvatar
@@ -1109,7 +1109,7 @@ export function ClientProfilePage() {
               Direct Requests
             </button>
             <button type="button" className={`btn btn-sm ${realTab === 'public' ? 'btn-primary' : 'btn-ghost'}`} role="tab" aria-selected={realTab === 'public'} onClick={() => setRealTab('public')}>
-              Public Posts
+              Posts
             </button>
           </div>
 

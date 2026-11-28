@@ -6,8 +6,9 @@
   margin: 0;
   border-radius: 0;
   background:
-    radial-gradient(circle at 78% 30%, rgba(112, 190, 255, 0.3), transparent 30%),
-    linear-gradient(135deg, #173b66, #0b1c35 78%);
+    radial-gradient(circle at 78% 30%, rgba(246, 196, 83, 0.12), transparent 24%),
+    linear-gradient(135deg, color-mix(in srgb, var(--ag-secondary) 16%, transparent), transparent 72%),
+    var(--ag-grad-bg-feature);
   overflow: hidden;
 }
 
@@ -22,24 +23,9 @@
   margin: 0;
   padding: calc(env(safe-area-inset-top, 0px) + 22px) 20px 18px;
   box-sizing: border-box;
-  background: color-mix(in srgb, var(--ag-sky) 20%, var(--ag-glass-standard-bg));
+  background: color-mix(in srgb, var(--ag-glass-standard-bg) 68%, transparent);
   -webkit-backdrop-filter: blur(var(--ag-glass-blur-standard));
   backdrop-filter: blur(var(--ag-glass-blur-standard));
-}
-
-.artist-profile-header.profile-self-header,
-.client-profile-identity-card.profile-self-header {
-  border: 1px solid color-mix(in srgb, var(--ag-sky) 32%, var(--ag-glass-border));
-  border-top: 0;
-  background:
-    linear-gradient(
-      180deg,
-      rgba(25, 91, 150, 0.28) 0,
-      color-mix(in srgb, var(--ag-sky) 14%, var(--ag-surface) 86%) 44px,
-      color-mix(in srgb, var(--ag-sky) 9%, var(--ag-surface) 91%) 100%
-    );
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
 }
 
 .app-content:has(.artist-profile-content)::part(scroll),
@@ -112,7 +98,7 @@
   position: absolute;
   inset: 42% 0 0;
   z-index: 1;
-  background: linear-gradient(180deg, transparent 0%, rgba(12, 46, 80, 0.12) 100%);
+  background: linear-gradient(180deg, transparent 0%, var(--ag-surface) 100%);
   pointer-events: none;
 }
 
@@ -122,7 +108,7 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
   object-position: center;
   opacity: 0;
   transition: opacity 550ms ease;

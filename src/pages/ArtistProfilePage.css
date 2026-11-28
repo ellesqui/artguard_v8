@@ -119,6 +119,19 @@
   justify-content: flex-start;
 }
 
+.profile-role-badge--admin {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.profile-role-badge--admin .icon {
+  width: 12px;
+  height: 12px;
+  stroke: currentColor;
+  fill: color-mix(in srgb, currentColor 18%, transparent);
+}
+
 .artist-profile-mock-metadata {
   display: flex;
   flex-wrap: wrap;
@@ -181,8 +194,16 @@
   overflow-wrap: anywhere;
 }
 
-.artist-profile-mobile-tabs {
-  display: none;
+.artist-profile-section-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 16px;
+}
+
+.artist-profile-section-tabs .btn {
+  width: 100%;
+  min-height: 44px;
 }
 
 .artist-profile-sidebar {
@@ -608,39 +629,20 @@
 
 @media (max-width: 1023px) {
   .artist-profile-layout-content {
-    display: block;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
   }
 
   .artist-profile-main {
     display: block;
+    order: 0;
   }
 
   .artist-profile-sidebar {
-    margin-top: 20px;
-  }
-
-  .artist-profile-mobile-tabs {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    order: -1;
+    width: 100%;
     margin: 0 0 16px;
-    border: 1px solid var(--ag-border-soft);
-    border-radius: 12px;
-    background: var(--ag-surface-2);
-    overflow: hidden;
-  }
-
-  .artist-profile-mobile-tabs a {
-    min-height: 44px;
-    display: grid;
-    place-items: center;
-    color: var(--ag-text-mid);
-    text-decoration: none;
-    font-size: 12.5px;
-    font-weight: 700;
-  }
-
-  .artist-profile-mobile-tabs a + a {
-    border-left: 1px solid var(--ag-border-soft);
   }
 }
 
