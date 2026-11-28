@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ScreenShell } from '../components/ui/ScreenShell';
 import { BottomNav } from '../components/ui/BottomNav';
@@ -13,8 +13,10 @@ import { ARTISTS, DISCOVER_CATEGORIES } from '../data/mockData';
 import { useMockToast } from '../components/ui/MockToast';
 import { useArtworkFeed } from '../context/ArtworkFeedContext';
 import { useAuth } from '../context/AuthContext';
+import { usePlatformStaffRole } from '../hooks/usePlatformStaffRole';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { getUtcDateInputValue, validateOptionalTargetDeadline } from '../lib/commissionDeadline';
+import { navigateToFullProfile } from '../lib/profileNavigation';
 import { listArtistProfiles } from '../lib/supabaseData';
 import { listMarketplaceArtistReviewSummaries, listMarketplaceArtistServiceSummaries } from '../lib/supabaseMarketplace';
 import { adaptSupabaseArtist, loadMockMarketplaceArtists, type MarketplaceArtist } from '../lib/marketplaceArtists';
@@ -176,6 +178,11 @@ function sortPostsByBudget(posts: CommissionPost[], direction: 1 | -1): Commissi
 export function MarketplacePage() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const {
+    role: platformStaffRole,
+    loading: platformStaffRoleLoading,
+    error: platformStaffRoleError,
+  } = usePlatformStaffRole();
   const [activeTab, setActiveTab] = useState<MarketTab>('commissions');
   const [activeCategory, setActiveCategory] = useState('All');
   const [activeDiscoverTag, setActiveDiscoverTag] = useState('All');
@@ -190,7 +197,6 @@ export function MarketplacePage() {
   const [likesFilter, setLikesFilter] = useState<LikesFilter>('all');
   const [commissionSort, setCommissionSort] = useState<CommissionSort>('default');
   const [discoverSort, setDiscoverSort] = useState<DiscoverSort>('newest');
-  const { toast, showToast } = useMockToast();
   const {
     posts,
     toggleLike,
@@ -201,6 +207,7 @@ export function MarketplacePage() {
     likePendingIds,
     likeErrors,
   } = useArtworkFeed();
+  const { toast, showToast } = useMockToast();
   const [realArtists, setRealArtists] = useState<MarketplaceArtist[]>([]);
   const [realServiceSummariesAvailable, setRealServiceSummariesAvailable] = useState(false);
   const [realReviewSummariesAvailable, setRealReviewSummariesAvailable] = useState(false);
@@ -1094,6 +1101,28 @@ export function MarketplacePage() {
   const isPostOwner = (post: CommissionPost) => Boolean(
     user && post.owner_id === user.id && post.owner_role === user.role,
   );
+  const getPostAuthorRoleLabel = (post: CommissionPost): 'admin' | 'artist' | 'client' | null => {
+    if (post.owner_id === user?.id) {
+      if (platformStaffRoleLoading || platformStaffRoleError) return null;
+      if (platformStaffRole === 'owner') return 'admin';
+    }
+    return post.owner_role;
+  };
+  const openCommissionPostAuthorProfile = async (post: CommissionPost) => {
+    if (!post.owner_id) return;
+    try {
+      const navigated = await navigateToFullProfile(navigate, post.owner_id, user?.id);
+      if (!navigated) showToast('This profile is no longer available.');
+    } catch (error) {
+      console.error('ArtGuard: unable to open commission author profile', error);
+      showToast('Could not open this profile. Please try again.');
+    }
+  };
+  const handleCommissionPostAuthorClick = (event: ReactMouseEvent<HTMLButtonElement>, post: CommissionPost) => {
+    event.stopPropagation();
+    event.currentTarget.blur();
+    void openCommissionPostAuthorProfile(post);
+  };
   const commissionFeedLoadError = myPostsOnly
     ? myCommissionPostsError
     : commissionPostsError;
@@ -1424,18 +1453,53 @@ export function MarketplacePage() {
                 const displayName = post.owner_name ?? (isCurrentOwner ? user?.name : 'User');
                 const avatar = post.owner_avatar_data_url ?? (isCurrentOwner ? user?.avatarDataUrl : null);
                 const ownerUsername = post.owner_username ?? (isCurrentOwner ? user?.username : null);
+                const authorRoleLabel = getPostAuthorRoleLabel(post);
                 const engagement = postEngagement[post.id];
                 return (
                   <article className="commission-post-card ag-liquid-glass-soft" key={post.id}>
                     <div className="commission-post-card-header">
                       <div className="commission-post-author">
-                        <div className="avatar avatar-md commission-post-avatar" style={avatar ? { backgroundImage: `url(${avatar})` } : undefined}>
-                          {!avatar && displayName.slice(0, 1).toUpperCase()}
-                        </div>
+                        <button
+                          type="button"
+                          className="commission-post-profile-link commission-post-avatar-link"
+                          aria-label={`View ${displayName}'s profile`}
+                          onClick={(event) => handleCommissionPostAuthorClick(event, post)}
+                        >
+                          <span className="avatar avatar-md commission-post-avatar" style={avatar ? { backgroundImage: `url(${avatar})` } : undefined}>
+                            {!avatar && displayName.slice(0, 1).toUpperCase()}
+                          </span>
+                        </button>
                         <div className="commission-post-author-copy">
-                          <div className="t-sm fw-700 commission-post-author-name">{displayName}</div>
+                          <button
+                            type="button"
+                            className="commission-post-profile-link commission-post-author-name-link t-sm fw-700 commission-post-author-name"
+                            onClick={(event) => handleCommissionPostAuthorClick(event, post)}
+                          >
+                            {displayName}
+                          </button>
                           <div className="t-xs c-low">
-                            {ownerUsername ? `@${ownerUsername} · ` : ''}{post.owner_role === 'client' ? 'Client' : 'Artist'} · {formatPublicRequestDate(post.created_at)}
+                            {ownerUsername && (
+                              <>
+                                <button
+                                  type="button"
+                                  className="commission-post-profile-link commission-post-username-link"
+                                  onClick={(event) => handleCommissionPostAuthorClick(event, post)}
+                                >
+                                  @{ownerUsername}
+                                </button>
+                                {' · '}
+                              </>
+                            )}
+                            {authorRoleLabel === 'admin' ? (
+                              <span className="profile-role-badge profile-role-badge--admin" aria-label="Admin account" title="Admin account">
+                                Admin
+                                <Icon name="check-circle" />
+                              </span>
+                            ) : authorRoleLabel ? (
+                              authorRoleLabel === 'client' ? 'Client' : 'Artist'
+                            ) : null}
+                            {authorRoleLabel && ' · '}
+                            {formatPublicRequestDate(post.created_at)}
                           </div>
                         </div>
                       </div>
@@ -1750,16 +1814,50 @@ export function MarketplacePage() {
                       ?? (isPostOwner(selectedPublicRequest) ? user?.avatarDataUrl : null);
                     const name = selectedPublicRequest.owner_name
                       ?? (isPostOwner(selectedPublicRequest) ? user?.name : 'User');
+                    const authorRoleLabel = getPostAuthorRoleLabel(selectedPublicRequest);
                     return (
                       <>
-                        <div className="avatar avatar-md commission-post-avatar" style={avatar ? { backgroundImage: `url(${avatar})` } : undefined}>
-                          {!avatar && (name || 'C').slice(0, 1).toUpperCase()}
-                        </div>
+                        <button
+                          type="button"
+                          className="commission-post-profile-link commission-post-avatar-link"
+                          aria-label={`View ${name}'s profile`}
+                          onClick={(event) => handleCommissionPostAuthorClick(event, selectedPublicRequest)}
+                        >
+                          <span className="avatar avatar-md commission-post-avatar" style={avatar ? { backgroundImage: `url(${avatar})` } : undefined}>
+                            {!avatar && (name || 'C').slice(0, 1).toUpperCase()}
+                          </span>
+                        </button>
                         <div className="commission-post-author-copy">
-                          <div className="t-sm fw-700 commission-post-author-name">{name}</div>
+                          <button
+                            type="button"
+                            className="commission-post-profile-link commission-post-author-name-link t-sm fw-700 commission-post-author-name"
+                            onClick={(event) => handleCommissionPostAuthorClick(event, selectedPublicRequest)}
+                          >
+                            {name}
+                          </button>
                           <div className="t-xs c-low">
-                            {selectedPublicRequest.owner_username ? `@${selectedPublicRequest.owner_username} · ` : ''}
-                            {selectedPublicRequest.owner_role === 'client' ? 'Client' : 'Artist'} · {formatPublicRequestDate(selectedPublicRequest.created_at)}
+                            {selectedPublicRequest.owner_username && (
+                              <>
+                                <button
+                                  type="button"
+                                  className="commission-post-profile-link commission-post-username-link"
+                                  onClick={(event) => handleCommissionPostAuthorClick(event, selectedPublicRequest)}
+                                >
+                                  @{selectedPublicRequest.owner_username}
+                                </button>
+                                {' · '}
+                              </>
+                            )}
+                            {authorRoleLabel === 'admin' ? (
+                              <span className="profile-role-badge profile-role-badge--admin" aria-label="Admin account" title="Admin account">
+                                Admin
+                                <Icon name="check-circle" />
+                              </span>
+                            ) : authorRoleLabel ? (
+                              authorRoleLabel === 'client' ? 'Client' : 'Artist'
+                            ) : null}
+                            {authorRoleLabel && ' · '}
+                            {formatPublicRequestDate(selectedPublicRequest.created_at)}
                           </div>
                         </div>
                       </>
