@@ -10,6 +10,7 @@ import { ArtworkCard } from '../components/ui/ArtworkCard';
 import { SegmentedControl } from '../components/ui/SegmentedControl';
 import { Icon } from '../assets/icons';
 import { ARTISTS, DISCOVER_CATEGORIES } from '../data/mockData';
+import type { ArtworkPost } from '../data/mockData';
 import { useMockToast } from '../components/ui/MockToast';
 import { useArtworkFeed } from '../context/ArtworkFeedContext';
 import { useAuth } from '../context/AuthContext';
@@ -1118,6 +1119,21 @@ export function MarketplacePage() {
       showToast('Could not open this profile. Please try again.');
     }
   };
+  const openDiscoverAuthorProfile = async (post: ArtworkPost) => {
+    if (!post.artistId) return;
+    if (!post.isSupabase) {
+      navigate(`/market/artist/${encodeURIComponent(post.artistId)}`);
+      return;
+    }
+
+    try {
+      const navigated = await navigateToFullProfile(navigate, post.artistId, user?.id);
+      if (!navigated) showToast('This artist profile is no longer available.');
+    } catch (error) {
+      console.error('ArtGuard: unable to open Discover author profile', error);
+      showToast('Could not open this artist profile. Please try again.');
+    }
+  };
   const handleCommissionPostAuthorClick = (event: ReactMouseEvent<HTMLButtonElement>, post: CommissionPost) => {
     event.stopPropagation();
     event.currentTarget.blur();
@@ -1391,7 +1407,9 @@ export function MarketplacePage() {
                 key={post.id}
                 post={post}
                 onOpen={(id) => navigate(`/market/artwork/${id}`)}
+                onOpenArtistProfile={(authorPost) => void openDiscoverAuthorProfile(authorPost)}
                 onToggleLike={toggleLike}
+                isPlatformOwner={post.artistId === user?.id && platformStaffRole === 'owner'}
                 likePending={likePendingIds.includes(post.id)}
                 likeError={likeErrors[post.id]}
               />

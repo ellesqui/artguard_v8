@@ -1,13 +1,17 @@
 import type { KeyboardEvent } from 'react';
 import { ArtTile } from './ArtTile';
 import { ProtectedArtworkDisplay } from './ProtectedArtworkDisplay';
+import { ProfileAvatar } from './ProfileAvatar';
+import { AuthorRoleBadge } from './AuthorRoleBadge';
 import { Icon } from '../../assets/icons';
 import type { ArtworkPost } from '../../data/mockData';
 
 interface ArtworkCardProps {
   post: ArtworkPost;
   onOpen: (id: string) => void;
+  onOpenArtistProfile: (post: ArtworkPost) => void;
   onToggleLike: (id: string) => void | Promise<void>;
+  isPlatformOwner?: boolean;
   likePending?: boolean;
   likeError?: string;
 }
@@ -18,8 +22,17 @@ interface ArtworkCardProps {
  * its own click handler with stopPropagation (a real <button> can't nest
  * inside another <button>, so the tile itself is a keyboard-accessible div).
  */
-export function ArtworkCard({ post, onOpen, onToggleLike, likePending = false, likeError }: ArtworkCardProps) {
+export function ArtworkCard({
+  post,
+  onOpen,
+  onOpenArtistProfile,
+  onToggleLike,
+  isPlatformOwner = false,
+  likePending = false,
+  likeError,
+}: ArtworkCardProps) {
   const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.target instanceof HTMLElement && e.target.closest('button, a, [role="button"]')) return;
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       onOpen(post.id);
@@ -51,14 +64,29 @@ export function ArtworkCard({ post, onOpen, onToggleLike, likePending = false, l
           />
         )}
         <div className="artwork-thumb-overlay">
-          <div className="artwork-thumb-artist">
-            <div className="avatar avatar-xs" style={post.avatarStyle}>
-              {post.artistInitials}
-            </div>
-            <span className="t-xs fw-600" style={{ color: '#fff' }}>
-              {post.artistName}
+          <button
+            type="button"
+            className="artwork-thumb-artist"
+            aria-label={`Open ${post.artistName}'s profile`}
+            disabled={!post.artistId}
+            onClick={(event) => {
+              event.stopPropagation();
+              onOpenArtistProfile(post);
+            }}
+          >
+            <ProfileAvatar
+              className="avatar avatar-xs"
+              imageUrl={post.avatarDataUrl}
+              initials={post.artistInitials}
+              style={post.avatarStyle}
+              ariaHidden
+            />
+            <span className="artwork-thumb-artist-copy">
+              <span className="artwork-thumb-artist-name">{post.artistName}</span>
+              <span className="artwork-thumb-artist-handle">{post.artistHandle}</span>
             </span>
-          </div>
+            <AuthorRoleBadge isPlatformOwner={isPlatformOwner} />
+          </button>
           <div className="artwork-thumb-actions">
             <button
               type="button"

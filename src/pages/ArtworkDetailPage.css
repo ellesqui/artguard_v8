@@ -11,9 +11,9 @@
   align-items: center;
   justify-content: center;
   width: 100%;
-  height: min(68dvh, 720px);
-  max-height: calc(100dvh - 80px);
-  overflow: hidden;
+  height: auto;
+  max-height: min(68dvh, 720px);
+  overflow: visible;
   background: var(--ag-bg-2);
 }
 
@@ -28,18 +28,27 @@
 }
 
 .artwork-hero-tile {
-  width: 100%;
-  height: 100%;
+  width: fit-content;
+  height: fit-content;
   max-width: 100%;
   max-height: 100%;
   min-width: 0;
   min-height: 0;
+  flex: 0 1 auto;
   aspect-ratio: auto !important;
-  border-radius: 0;
+  border-radius: var(--ag-r-lg);
 }
 
 .artwork-detail-content {
   padding-top: 18px;
+}
+
+.artwork-detail-author-copy {
+  min-width: 0;
+}
+
+.artwork-detail-author-copy > .row {
+  flex-wrap: wrap;
 }
 
 .artwork-detail-like-btn,
@@ -154,17 +163,15 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    height: calc(100dvh - 80px);
     max-height: calc(100dvh - 80px);
-    padding: 32px;
+    padding: 0;
     background: var(--ag-bg-2);
   }
 
   .artwork-hero-tile {
-    width: 100%;
-    height: 100%;
+    width: fit-content;
+    height: fit-content;
     max-width: 100%;
-    max-height: 100%;
     border-radius: var(--ag-r-lg);
   }
 

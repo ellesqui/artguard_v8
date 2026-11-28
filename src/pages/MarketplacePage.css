@@ -1174,12 +1174,54 @@
   align-items: center;
   gap: 6px;
   min-width: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
-.artwork-thumb-artist span {
+.artwork-thumb-artist:focus-visible {
+  outline: 2px solid var(--ag-accent-soft);
+  outline-offset: 2px;
+  border-radius: var(--ag-r-sm);
+}
+
+.artwork-thumb-artist:disabled {
+  cursor: default;
+}
+
+.artwork-thumb-artist-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.artwork-thumb-artist-name,
+.artwork-thumb-artist-handle {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.artwork-thumb-artist-name {
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.artwork-thumb-artist-handle {
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 10px;
+}
+
+.artwork-thumb-artist .author-role-badge {
+  padding: 2px 5px;
+  font-size: 9px;
 }
 
 .artwork-thumb-actions {

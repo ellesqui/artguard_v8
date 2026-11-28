@@ -110,9 +110,8 @@ export function ArtworkFeedProvider({ children }: { children: ReactNode }) {
             artistName: record.artist_name,
             artistHandle: `@${record.artist_username}`,
             artistInitials,
-            avatarStyle: record.artist_avatar_data_url
-              ? { backgroundImage: `url(${record.artist_avatar_data_url})` }
-              : {},
+            avatarStyle: {},
+            avatarDataUrl: record.artist_avatar_data_url,
             image: 1,
             aspectRatio: 1,
             caption: record.description ?? record.title,

@@ -7,9 +7,12 @@ import { OptionsMenu } from '../components/ui/OptionsMenu';
 import { ReportSubmissionDialog, type ReportSubmissionTarget } from '../components/ReportSubmissionDialog';
 import { ArtTile } from '../components/ui/ArtTile';
 import { ProtectedArtworkDisplay } from '../components/ui/ProtectedArtworkDisplay';
+import { ProfileAvatar } from '../components/ui/ProfileAvatar';
+import { AuthorRoleBadge } from '../components/ui/AuthorRoleBadge';
 import { Icon } from '../assets/icons';
 import { useArtworkFeed } from '../context/ArtworkFeedContext';
 import { useAuth } from '../context/AuthContext';
+import { usePlatformStaffRole } from '../hooks/usePlatformStaffRole';
 import { useMockToast } from '../components/ui/MockToast';
 import { navigateToFullProfile } from '../lib/profileNavigation';
 import './ArtworkDetailPage.css';
@@ -18,6 +21,7 @@ export function ArtworkDetailPage() {
   const { artworkId } = useParams<{ artworkId?: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { role: platformStaffRole, loading: platformStaffRoleLoading, error: platformStaffRoleError } = usePlatformStaffRole();
   const {
     getPost,
     toggleLike,
@@ -38,7 +42,9 @@ export function ArtworkDetailPage() {
   const [draft, setDraft] = useState('');
   const [commentSubmitError, setCommentSubmitError] = useState<string>();
   const [openingCommentProfileId, setOpeningCommentProfileId] = useState<string>();
+  const [openingArtistProfile, setOpeningArtistProfile] = useState(false);
   const commentInputRef = useRef<HTMLInputElement>(null);
+  const artworkViewerRef = useRef<HTMLDivElement>(null);
 
   const post = artworkId ? getPost(artworkId) : undefined;
 
@@ -92,6 +98,25 @@ export function ArtworkDetailPage() {
     commentInputRef.current?.focus();
   };
 
+  const openArtworkAuthorProfile = async () => {
+    if (!post?.artistId || openingArtistProfile) return;
+    if (!post.isSupabase) {
+      navigate(`/market/artist/${encodeURIComponent(post.artistId)}`);
+      return;
+    }
+
+    setOpeningArtistProfile(true);
+    try {
+      const navigated = await navigateToFullProfile(navigate, post.artistId, user?.id);
+      if (!navigated) showToast('This artist profile is no longer available.');
+    } catch (error) {
+      console.error('ArtGuard: unable to open artwork author profile', error);
+      showToast('Could not open this artist profile. Please try again.');
+    } finally {
+      setOpeningArtistProfile(false);
+    }
+  };
+
   const openCommentAuthorProfile = async (authorId?: string) => {
     if (!post.isSupabase || !authorId || openingCommentProfileId) return;
     setOpeningCommentProfileId(authorId);
@@ -130,7 +155,7 @@ export function ArtworkDetailPage() {
         </form>
       )}
     >
-      <div className="artwork-hero-wrap">
+      <div className="artwork-hero-wrap" ref={artworkViewerRef}>
         <div className="artwork-hero-backbtn-row">
           <IconButton
             icon="chevron-l"
@@ -160,13 +185,14 @@ export function ArtworkDetailPage() {
         <ArtTile
           variant={post.image}
           className="artwork-hero-tile"
-          style={{ width: '100%', height: '100%' }}
+          style={post.previewUrl ? undefined : { width: '100%', aspectRatio: post.aspectRatio }}
         >
           {post.previewUrl && (
             <ProtectedArtworkDisplay
               src={post.previewUrl}
               alt={`${post.title ?? 'Protected artwork'} by ${post.artistName}`}
               settings={post.protectionSettings}
+              fitBoundsRef={artworkViewerRef}
               fitMode="contain"
               scaleDownToFit
             />
@@ -180,14 +206,24 @@ export function ArtworkDetailPage() {
             type="button"
             className="row gap-10 tap-card"
             style={{ width: 'auto', background: 'none', border: 'none', padding: 0 }}
-            onClick={() => post.artistId && navigate(`/market/artist/${post.artistId}`)}
-            disabled={!post.artistId}
+            aria-label={`Open ${post.artistName}'s profile`}
+            onClick={() => void openArtworkAuthorProfile()}
+            disabled={!post.artistId || openingArtistProfile}
           >
-            <div className="avatar avatar-md" style={post.avatarStyle}>
-              {post.artistInitials}
-            </div>
-            <div style={{ textAlign: 'left' }}>
-              <div className="t-sm fw-700">{post.artistName}</div>
+            <ProfileAvatar
+              className="avatar avatar-md"
+              imageUrl={post.avatarDataUrl}
+              initials={post.artistInitials}
+              style={post.avatarStyle}
+              ariaHidden
+            />
+            <div className="artwork-detail-author-copy" style={{ textAlign: 'left' }}>
+              <div className="row gap-8">
+                <span className="t-sm fw-700">{post.artistName}</span>
+                {!(post.artistId === user?.id && (platformStaffRoleLoading || platformStaffRoleError)) && (
+                  <AuthorRoleBadge isPlatformOwner={post.artistId === user?.id && platformStaffRole === 'owner'} />
+                )}
+              </div>
               <div className="t-xs c-low">
                 {post.artistHandle} · {post.postedLabel}
               </div>

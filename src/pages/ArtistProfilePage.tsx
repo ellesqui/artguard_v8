@@ -7,10 +7,12 @@ import { IconButton } from '../components/ui/IconButton';
 import { OptionsMenu } from '../components/ui/OptionsMenu';
 import { ReportSubmissionDialog, type ReportSubmissionTarget } from '../components/ReportSubmissionDialog';
 import { ArtTile } from '../components/ui/ArtTile';
+import { AuthorRoleBadge } from '../components/ui/AuthorRoleBadge';
 import { ProfileTagsCard, ProfileUpgradeCard } from '../components/ProfileSidebarCards';
 import { Icon } from '../assets/icons';
 import { ARTISTS, CURRENT_ARTIST } from '../data/mockData';
 import { useAuth } from '../context/AuthContext';
+import { usePlatformStaffRole } from '../hooks/usePlatformStaffRole';
 import { useChat } from '../context/ChatContext';
 import { useMockToast } from '../components/ui/MockToast';
 import { getPublicProfile, initialsFor, usernameFromEmail, type PublicProfile } from '../lib/supabaseData';
@@ -93,6 +95,7 @@ export function ArtistProfilePage() {
   const { artistId } = useParams<{ artistId?: string }>();
   const navigate = useNavigate();
   const { user, updateProfileCoverImagePath } = useAuth();
+  const { role: platformStaffRole, loading: platformStaffRoleLoading, error: platformStaffRoleError } = usePlatformStaffRole();
   const { startConversation } = useChat();
   const { toast, showToast } = useMockToast();
   const [reportTarget, setReportTarget] = useState<ReportSubmissionTarget | null>(null);
@@ -987,13 +990,8 @@ export function ArtistProfilePage() {
                 </div>
                 <div className="profile-username-row artist-profile-username-row">
                   <span className="profile-username">{profile.handle}</span>
-                  {isSelf && user?.isAdmin ? (
-                    <span className="profile-role-badge profile-role-badge--admin" aria-label="Admin account" title="Admin account">
-                      Admin
-                      <Icon name="check-circle" />
-                    </span>
-                  ) : (
-                    <span className="profile-role-badge">Artist</span>
+                  {!(isSelf && (platformStaffRoleLoading || platformStaffRoleError)) && (
+                    <AuthorRoleBadge isPlatformOwner={isSelf && platformStaffRole === 'owner'} />
                   )}
                 </div>
               </div>

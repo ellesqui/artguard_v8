@@ -411,6 +411,7 @@ export interface ArtworkPost {
   artistHandle: string;
   artistInitials: string;
   avatarStyle: CSSProperties;
+  avatarDataUrl?: string | null;
   /** Which of the 6 mockup gradient swatches to render as the artwork. */
   image: 1 | 2 | 3 | 4 | 5 | 6;
   /** width / height, varied per post so the Discover feed reads as a masonry grid. */

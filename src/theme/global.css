@@ -987,6 +987,25 @@ hr.soft {
   height: 11px;
   stroke: #fff;
 }
+.author-role-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ag-sky) 14%, transparent);
+  color: var(--ag-sky);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+.author-role-badge--admin .icon {
+  width: 12px;
+  height: 12px;
+  stroke: currentColor;
+  fill: color-mix(in srgb, currentColor 18%, transparent);
+}
 
 /* ============ Bottom navigation ============ */
 .bottom-nav {
