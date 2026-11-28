@@ -367,16 +367,33 @@ export function ArtistProfilePage() {
     };
   }, [realProfile]);
 
+  const selfProfileStateHeader = (
+    <div className="px-hd row-between">
+      <span className="h-title">My Profile</span>
+      <IconButton icon="dots" onClick={() => navigate('/profile/settings')} ariaLabel="Settings" />
+    </div>
+  );
+
   if (!isSelf && !publicArtist && realProfileLoading) {
     return <ScreenShell header={<div className="px-hd row-between"><IconButton icon="chevron-l" onClick={() => navigate(-1)} ariaLabel="Back" /></div>}><div className="card t-sm c-mid" style={{ textAlign: 'center' }}>Loading artist profile…</div></ScreenShell>;
   }
 
   if (isRealSelf && realProfileLoading) {
-    return <ScreenShell header={<div className="px-hd row-between"><span className="h-title">My Profile</span><IconButton icon="dots" onClick={() => navigate('/profile/settings')} ariaLabel="Settings" /></div>} footer={<BottomNav active="profile" />}><div className="card t-sm c-mid" style={{ textAlign: 'center' }}>Loading artist profile…</div></ScreenShell>;
+    return (
+      <ScreenShell footer={<BottomNav active="profile" />}>
+        {selfProfileStateHeader}
+        <div className="card t-sm c-mid" style={{ textAlign: 'center' }}>Loading artist profile…</div>
+      </ScreenShell>
+    );
   }
 
   if (isRealSelf && (!realProfile || realProfileError)) {
-    return <ScreenShell header={<div className="px-hd row-between"><span className="h-title">My Profile</span><IconButton icon="dots" onClick={() => navigate('/profile/settings')} ariaLabel="Settings" /></div>} footer={<BottomNav active="profile" />}><div className="card t-sm c-mid" style={{ textAlign: 'center' }}>{realProfileError ?? 'Artist profile not found.'}</div></ScreenShell>;
+    return (
+      <ScreenShell footer={<BottomNav active="profile" />}>
+        {selfProfileStateHeader}
+        <div className="card t-sm c-mid" style={{ textAlign: 'center' }}>{realProfileError ?? 'Artist profile not found.'}</div>
+      </ScreenShell>
+    );
   }
 
   if (!isSelf && !publicArtist && (!realProfile || realProfileError)) {
