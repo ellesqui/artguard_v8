@@ -1141,11 +1141,12 @@ The first two files were renamed locally without SQL changes. The third local
 file contains only the previously applied `UPDATE (cover_image_path)` grant to
 `authenticated` and `NOTIFY pgrst, 'reload schema';`; it does not grant
 table-wide profile updates. No remote database was accessed for this
-reconciliation. The local
-`supabase/migrations/20261125143117_handle_new_user_username_collision_guard.sql`
-is not among the confirmed records; its deployment status is unverified and
-must be checked separately. Do not treat the three confirmed entries as proof
-that the full local migration history matches Original.
+reconciliation. The unresolved
+`supabase/unapplied-migrations/20261125143117_handle_new_user_username_collision_guard.sql`
+is not among the confirmed records; its deployment status is unverified. It
+is quarantined outside the active migration directory, unchanged, and not
+marked applied. Do not treat the three confirmed entries as proof that the
+full local migration history matches Original.
 
 ### Reports & Moderation
 
@@ -1164,9 +1165,10 @@ predicate from `profile-access-expand.sql`, verifies `profiles.is_admin` and
 `authenticated`. The Report migration creates the private report tables and
 moderation RPCs with fixed search paths and least-privilege access.
 
-The local `20261125143117_handle_new_user_username_collision_guard.sql`
-remains unverified and unresolved. Keep it separate; do not rename, mark it
-applied, or include it with the Report migrations.
+The unresolved
+`supabase/unapplied-migrations/20261125143117_handle_new_user_username_collision_guard.sql`
+is quarantined outside the active migration directory. Keep it unchanged; do
+not execute, rename, mark applied, or include it with the Report migrations.
 
 The Report migration requires `public.is_current_user_admin()` and
 `public.is_my_account_writable()`, the published protected-artwork schema, the
@@ -1210,9 +1212,9 @@ run migration-history repair for them:
 2. `supabase/migrations/20261128143754_reports_moderation.sql`
 
 The username-collision migration
-`supabase/migrations/20261125143117_handle_new_user_username_collision_guard.sql`
-remains unresolved and is not included in this history. Do not apply it or
-include it in a future migration batch without separate review.
+`supabase/unapplied-migrations/20261125143117_handle_new_user_username_collision_guard.sql`
+remains unresolved and is quarantined outside this history. Do not execute it
+or include it in a future migration batch without separate review.
 
 The Report migration creates `public.content_reports`,
 `public.content_report_reviews`, their indexes and RLS policies, and these
@@ -1323,3 +1325,116 @@ rerunning the base migration, and profile backfill. This fixture is not a full
 Supabase installation; PGlite does not verify actual Storage policy
 integration, Auth token revocation, production RLS definitions, payment
 provider behavior, or concurrent sessions.
+
+## Founder-led platform staff authorization
+
+For the human-controlled post-deployment checks and stop conditions, see the
+[Platform Staff Manual Testing Guide](./PLATFORM-STAFF-TESTING-GUIDE.md).
+
+The local migration
+`supabase/migrations/20261128154330_platform_staff_authorization.sql` matches
+the successfully applied and recorded Original migration
+`20261128154330` (`platform_staff_authorization`). It follows the recorded
+Admin helper and Report migrations. Do not reapply any of these migrations.
+The unrelated
+`supabase/unapplied-migrations/20261125143117_handle_new_user_username_collision_guard.sql`
+is quarantined, unchanged, and excluded from normal migration discovery.
+
+The staff migration's fail-closed preflight required exactly one confirmed
+Auth user for `jewelherrera0217@gmail.com` and a matching profile
+whose marketplace role is still `artist` and whose `is_admin` is already
+`true`; the execution role must be able to assign ownership to `postgres`.
+The migration also validates the profile and verification columns, Auth and
+Storage helpers, notifications/artwork dependencies, and required database
+roles. It runs transactionally and aborts on missing or mismatched
+prerequisites.
+
+Before any cleanup or synchronization, the migration seeded the Founder
+membership and checked for every other `profiles.is_admin = true` account
+that lacked active staff membership. If any existed, the transaction would
+fail with the matching profile identifiers; no profile flags or persistent
+membership records would be changed. Do not automatically appoint legacy
+accounts. This read-only query can be used for a later review; it does not
+authorize rerunning the migration:
+
+```sql
+select profile.id, auth_user.email, profile.username, profile.role
+from public.profiles as profile
+join auth.users as auth_user on auth_user.id = profile.id
+where profile.is_admin is true
+  and lower(auth_user.email) <> lower('jewelherrera0217@gmail.com')
+order by profile.username, profile.id;
+```
+
+The applied migration created private `public.platform_staff_memberships` and
+`public.platform_staff_audit` tables, seeds one protected Founder/Owner
+membership and its bootstrap audit event, and adds Founder-only staff list,
+appointment, revocation, and audit RPCs. It replaces the Admin predicate with
+an active-membership check, updates the artist-verification review RPCs and
+protected preview policy to use that predicate, and synchronizes the
+Founder’s `profiles.is_admin` flag for legacy navigation without changing
+profile identity, marketplace role, or account lifecycle state. It installs
+a database trigger and restrictive RLS insert policy to prevent authenticated
+self-profile creation from setting `is_admin` or an unsupported marketplace
+role. Legitimate Artist/Client signup remains supported.
+
+Protected verification previews use ephemeral Storage signed URLs with a
+maximum 60-second lifetime. Each new URL request checks active Admin
+membership and is additionally checked by the Storage policy. An already
+issued URL remains a bearer credential until it expires; revocation does not
+invalidate a previously issued URL.
+
+After application, verify the objects and privileges with
+read-only SQL such as:
+
+```sql
+select
+  proc.oid::regprocedure as signature,
+  pg_get_userbyid(proc.proowner) as owner,
+  proc.prosecdef as security_definer,
+  proc.proconfig as configured_path,
+  has_function_privilege('anon', proc.oid, 'EXECUTE') as anon_execute,
+  has_function_privilege('authenticated', proc.oid, 'EXECUTE') as authenticated_execute,
+  has_function_privilege('service_role', proc.oid, 'EXECUTE') as service_role_execute
+from pg_proc as proc
+where proc.oid in (
+  to_regprocedure('public.is_current_user_admin()'),
+  to_regprocedure('public.is_current_user_platform_owner()'),
+  to_regprocedure('public.get_my_platform_staff_role()'),
+  to_regprocedure('public.list_platform_staff()'),
+  to_regprocedure('public.list_platform_staff_audit(uuid)'),
+  to_regprocedure('public.appoint_platform_staff(text, text, text)'),
+  to_regprocedure('public.revoke_platform_staff(uuid, text)')
+)
+order by signature;
+
+select relation.relname, pg_get_userbyid(relation.relowner) as owner,
+       relation.relrowsecurity
+from pg_class as relation
+where relation.oid in (
+  'public.platform_staff_memberships'::regclass,
+  'public.platform_staff_audit'::regclass
+);
+
+select tablename, policyname, roles, cmd
+from pg_policies
+where schemaname = 'public'
+  and tablename in ('platform_staff_memberships', 'platform_staff_audit')
+order by tablename, policyname;
+```
+
+The expected staff RPC owner is `postgres`, the configured path is
+`pg_catalog, public, auth, pg_temp`, `SECURITY DEFINER` is true, anon and
+service-role EXECUTE are false, authenticated EXECUTE is true, both tables
+have RLS enabled, and there are no direct API-role table grants. Check exact
+function signatures and active membership after application. This migration
+has no automatic rollback: do not drop the membership or audit tables or
+restore boolean-only Admin authorization. Preserve the audit history and use
+a separately reviewed forward correction if a post-application issue is
+found.
+
+For local history reconciliation, confirm helper `20261128143712`, Report
+`20261128143754`, and staff authorization `20261128154330` appear in that
+order. Do not reapply or repair them. Do not use `supabase db push`,
+`--include-all`, or a bulk pending migration operation. The username-collision
+migration remains quarantined and excluded.

@@ -13,6 +13,7 @@ import { useMockToast } from '../components/ui/MockToast';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { getMyProfile } from '../lib/supabaseData';
 import { setArtistCommissionAvailability } from '../lib/supabaseArtistServices';
+import { usePlatformStaffRole } from '../hooks/usePlatformStaffRole';
 import './SettingsPage.css';
 
 export function SettingsRow({
@@ -66,6 +67,7 @@ export function SettingsPage() {
   const ionRouter = useIonRouter();
   const { user, logout } = useAuth();
   const { theme, setTheme } = useTheme();
+  const { role: staffRole } = usePlatformStaffRole();
   const { toast, showToast } = useMockToast();
   const [notifications, setNotifications] = useState(true);
   const [acceptingCommissions, setAcceptingCommissions] = useState<boolean | null>(null);
@@ -245,6 +247,17 @@ export function SettingsPage() {
               label="Reports & Moderation"
               sublabel="Review user-submitted reports"
               onClick={() => navigate('/admin/reports')}
+            />
+          </>
+        )}
+        {staffRole === 'owner' && (
+          <>
+            <hr className="soft" style={{ margin: 0 }} />
+            <SettingsRow
+              icon="user"
+              label="Staff Management"
+              sublabel="Appoint and revoke platform staff"
+              onClick={() => navigate('/admin/staff')}
             />
           </>
         )}

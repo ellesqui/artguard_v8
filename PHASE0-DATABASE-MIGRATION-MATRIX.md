@@ -36,12 +36,13 @@ their descriptive names:
 
 The first two local SQL files were renamed without changing their contents.
 The third is now represented by only the previously applied column-scoped
-`UPDATE (cover_image_path)` grant and PostgREST schema notification. The local
-`20261125143117_handle_new_user_username_collision_guard.sql` migration is not
-among these confirmed records; its deployment status remains unverified. It
-has not been renamed or marked applied. This is a reconciliation of the three
-confirmed entries only, not proof that the full local migration folder matches
-Original history.
+`UPDATE (cover_image_path)` grant and PostgREST schema notification. The
+unresolved
+`supabase/unapplied-migrations/20261125143117_handle_new_user_username_collision_guard.sql`
+is not among these confirmed records; its deployment status remains
+unverified. It is quarantined outside `supabase/migrations/`, unchanged, and
+not marked applied. This is a reconciliation of the three confirmed entries
+only, not proof that the full local migration folder matches Original history.
 
 ### Reports & Moderation migration history (2026-11-28)
 
@@ -60,11 +61,11 @@ sets owner to `postgres` and a fixed search path, and grants execution only to
 `authenticated`. The Report migration adds the private report tables and
 authorized moderation RPCs after that prerequisite.
 
-The local
-`20261125143117_handle_new_user_username_collision_guard.sql` remains
-unverified and unresolved, outside the confirmed Original history. Keep it
-separate; do not rename, mark it applied, or include it with the Report
-migrations.
+The
+`supabase/unapplied-migrations/20261125143117_handle_new_user_username_collision_guard.sql`
+remains unverified and unresolved, outside the confirmed Original history. It
+is quarantined outside the active migration directory; do not rename, execute,
+mark it applied, or include it with the Report migrations.
 
 ## Ordered rollout and dependency guidance
 

@@ -16,7 +16,7 @@ create or replace function public.submit_artist_verification(
 returns public.profiles
 language plpgsql
 security definer
-set search_path = public
+set search_path = pg_catalog, public, auth, pg_temp
 as $$
 declare
   v_user_id uuid := auth.uid();
@@ -92,10 +92,10 @@ security definer
 set search_path = public
 as $$
 declare
-  v_is_admin boolean;
 begin
-  select p.is_admin into v_is_admin from public.profiles p where p.id = auth.uid();
-  if auth.uid() is null or coalesce(v_is_admin, false) is not true then raise exception 'Admin access required'; end if;
+  if auth.uid() is null or not public.is_current_user_admin() then
+    raise exception using errcode = '42501', message = 'Admin access required';
+  end if;
 
   return query
   select p.id, p.name, p.username, p.bio, p.interests, p.artist_verification_status,

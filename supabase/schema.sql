@@ -23,6 +23,40 @@ create table if not exists public.profiles (
   updated_at timestamptz not null default now()
 );
 
+create or replace function public.guard_profile_self_insert()
+returns trigger
+language plpgsql
+set search_path = pg_catalog, public, auth, pg_temp
+as $$
+declare
+  v_new_profile jsonb := to_jsonb(new);
+begin
+  if current_user in ('anon', 'authenticated') then
+    if current_user <> 'authenticated'
+      or auth.uid() is null
+      or new.id is distinct from auth.uid() then
+      raise exception using errcode = '42501', message = 'You may only create your own profile';
+    end if;
+
+    if coalesce(v_new_profile ->> 'role', '') not in ('artist', 'client') then
+      raise exception using errcode = '22023', message = 'Profile role must be Artist or Client';
+    end if;
+
+    if coalesce((v_new_profile ->> 'is_admin')::boolean, false) then
+      raise exception using errcode = '42501', message = 'Administrative access cannot be set during profile creation';
+    end if;
+  end if;
+
+  return new;
+end;
+$$;
+revoke all on function public.guard_profile_self_insert() from public, anon, authenticated, service_role;
+
+drop trigger if exists profiles_guard_self_insert on public.profiles;
+create trigger profiles_guard_self_insert
+before insert on public.profiles
+for each row execute function public.guard_profile_self_insert();
+
 create table if not exists public.conversations (
   id uuid primary key default gen_random_uuid(),
   created_at timestamptz not null default now(),
@@ -93,7 +127,11 @@ begin
       nullif(lower(regexp_replace(split_part(new.email, '@', 1), '[^a-zA-Z0-9._-]+', '', 'g')), ''),
       'user_' || substr(new.id::text, 1, 8)
     ),
-    coalesce(new.raw_user_meta_data ->> 'role', 'client')
+    case
+      when new.raw_user_meta_data ->> 'role' in ('artist', 'client')
+        then new.raw_user_meta_data ->> 'role'
+      else 'client'
+    end
   )
   on conflict (id) do nothing;
   return new;

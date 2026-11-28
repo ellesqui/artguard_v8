@@ -46,9 +46,9 @@ test('Google and existing email-link callbacks retain their separate classificat
   assert.equal(existingEmailLogin.kind, 'existing-google-email-login');
 });
 
-test('Staging username-collision function creates a unique suffix and restricts roles', async () => {
+test('quarantined username-collision function creates a unique suffix and restricts roles', async () => {
   const migration = await readFile(
-    resolve(root, 'supabase/migrations/20261125143117_handle_new_user_username_collision_guard.sql'),
+    resolve(root, 'supabase/unapplied-migrations/20261125143117_handle_new_user_username_collision_guard.sql'),
     'utf8',
   );
   const db = new PGlite();

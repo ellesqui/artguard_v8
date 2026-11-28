@@ -15,17 +15,11 @@ returns table (
 )
 language plpgsql
 security definer
-set search_path = public
+set search_path = pg_catalog, public, auth, pg_temp
 as $$
-declare
-  v_is_admin boolean;
 begin
-  select p.is_admin into v_is_admin
-  from public.profiles p
-  where p.id = auth.uid();
-
-  if auth.uid() is null or coalesce(v_is_admin, false) is not true then
-    raise exception 'Admin access required';
+  if auth.uid() is null or not public.is_current_user_admin() then
+    raise exception using errcode = '42501', message = 'Admin access required';
   end if;
 
   return query
@@ -66,10 +60,5 @@ to authenticated
 using (
   bucket_id = 'artworks'
   and (storage.foldername(name))[2] = 'protected'
-  and exists (
-    select 1
-    from public.profiles p
-    where p.id = auth.uid()
-      and p.is_admin = true
-  )
+  and public.is_current_user_admin()
 );

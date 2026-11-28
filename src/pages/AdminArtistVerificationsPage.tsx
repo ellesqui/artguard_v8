@@ -28,10 +28,13 @@ export function AdminArtistVerificationsPage() {
   const [activeAction, setActiveAction] = useState<string | null>(null);
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [rejectionReason, setRejectionReason] = useState('');
-  const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({});
   const [previewLoadingIds, setPreviewLoadingIds] = useState<Set<string>>(new Set());
   const [previewErrors, setPreviewErrors] = useState<Record<string, string>>({});
-  const [selectedPreview, setSelectedPreview] = useState<{ title: string; url: string } | null>(null);
+  const [selectedPreview, setSelectedPreview] = useState<{
+    title: string;
+    url: string;
+    expiresAt: number;
+  } | null>(null);
 
   const loadApplications = async () => {
     setLoading(true);
@@ -39,28 +42,9 @@ export function AdminArtistVerificationsPage() {
     try {
       const nextApplications = await listPendingArtistVerifications();
       setApplications(nextApplications);
-      setPreviewUrls({});
       setPreviewErrors({});
-      const previewTargets = nextApplications.flatMap((application) => application.artwork_references)
-        .filter((artwork) => artwork.status === 'ready' && artwork.protected_storage_path);
-      setPreviewLoadingIds(new Set(previewTargets.map((artwork) => artwork.id)));
-      await Promise.all(previewTargets.map(async (artwork) => {
-        try {
-          const url = await createProtectedPathSignedUrl(artwork.protected_storage_path!);
-          setPreviewUrls((current) => ({ ...current, [artwork.id]: url }));
-        } catch (previewError) {
-          setPreviewErrors((current) => ({
-            ...current,
-            [artwork.id]: previewError instanceof Error ? previewError.message : 'Preview unavailable',
-          }));
-        } finally {
-          setPreviewLoadingIds((current) => {
-            const next = new Set(current);
-            next.delete(artwork.id);
-            return next;
-          });
-        }
-      }));
+      setPreviewLoadingIds(new Set());
+      setSelectedPreview(null);
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Could not load pending applications.');
     } finally {
@@ -76,7 +60,40 @@ export function AdminArtistVerificationsPage() {
     void loadApplications();
   }, [user?.isAdmin]);
 
+  useEffect(() => {
+    if (!selectedPreview) return;
+    const remainingLifetime = Math.max(0, selectedPreview.expiresAt - Date.now());
+    const timeout = window.setTimeout(() => setSelectedPreview(null), remainingLifetime);
+    return () => window.clearTimeout(timeout);
+  }, [selectedPreview]);
+
   if (user?.isAdmin !== true) return <Navigate to="/home" replace />;
+
+  const handleOpenPreview = async (artwork: PendingArtistVerification['artwork_references'][number]) => {
+    if (!artwork.protected_storage_path || previewLoadingIds.has(artwork.id)) return;
+    const issuedAt = Date.now();
+    setPreviewErrors((current) => ({ ...current, [artwork.id]: '' }));
+    setPreviewLoadingIds((current) => new Set(current).add(artwork.id));
+    try {
+      const url = await createProtectedPathSignedUrl(artwork.protected_storage_path);
+      setSelectedPreview({
+        title: artwork.title,
+        url,
+        expiresAt: issuedAt + 60_000,
+      });
+    } catch (previewError) {
+      setPreviewErrors((current) => ({
+        ...current,
+        [artwork.id]: previewError instanceof Error ? previewError.message : 'Preview unavailable',
+      }));
+    } finally {
+      setPreviewLoadingIds((current) => {
+        const next = new Set(current);
+        next.delete(artwork.id);
+        return next;
+      });
+    }
+  };
 
   const handleApprove = async (application: PendingArtistVerification) => {
     if (activeAction) return;
@@ -162,20 +179,26 @@ export function AdminArtistVerificationsPage() {
                   <div className="field-label">Artwork references</div>
                   <div className="admin-verification-artwork-grid">
                     {application.artwork_references.map((artwork) => {
-                      const previewUrl = previewUrls[artwork.id];
                       const previewLoading = previewLoadingIds.has(artwork.id);
                       const previewError = previewErrors[artwork.id];
                       return (
                         <div className="admin-verification-artwork-reference" key={artwork.id}>
-                          {previewUrl ? (
-                            <button type="button" className="admin-verification-artwork-preview" onClick={() => setSelectedPreview({ title: artwork.title, url: previewUrl })} aria-label={`View protected preview of ${artwork.title}`}>
-                              <img src={previewUrl} alt="" />
+                          {artwork.status === 'ready' && artwork.protected_storage_path ? (
+                            <button
+                              type="button"
+                              className="admin-verification-artwork-preview"
+                              onClick={() => void handleOpenPreview(artwork)}
+                              disabled={previewLoading}
+                              aria-label={`Open protected preview of ${artwork.title}`}
+                            >
+                              {previewLoading ? 'Preparing preview…' : 'View protected preview'}
                             </button>
                           ) : (
                             <div className="admin-verification-artwork-preview unavailable" role="status">
-                              <span className="t-xs c-low">{previewLoading ? 'Loading preview…' : previewError ? 'Preview unavailable' : 'Preview unavailable'}</span>
+                              <span className="t-xs c-low">Preview unavailable</span>
                             </div>
                           )}
+                          {previewError && <div className="t-xs protection-artwork-error" role="alert">{previewError}</div>}
                           <div className="t-xs c-hi admin-verification-artwork-title">{artwork.is_verification_sample ? 'Verification Sample · ' : ''}{artwork.title}</div>
                           <div className="t-xs c-low">{artwork.status === 'ready' ? 'Protected / Ready' : artwork.status}</div>
                         </div>

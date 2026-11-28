@@ -1,0 +1,139 @@
+.platform-staff-page {
+  display: grid;
+  gap: 14px;
+  padding: 0 16px 24px;
+}
+
+.platform-staff-page h2,
+.platform-staff-page h3,
+.platform-staff-page p {
+  margin: 0;
+}
+
+.platform-staff-page h2 {
+  font-size: 15px;
+}
+
+.platform-staff-notice,
+.platform-staff-appointment,
+.platform-staff-member,
+.platform-staff-audit-event {
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px;
+}
+
+.platform-staff-notice,
+.platform-staff-appointment > p,
+.platform-staff-reason,
+.platform-staff-audit-event p {
+  color: var(--ag-text-mid);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.platform-staff-appointment form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+}
+
+.platform-staff-appointment label,
+.platform-staff-list-section > label,
+.platform-staff-revoke-form label {
+  display: grid;
+  gap: 6px;
+}
+
+.platform-staff-wide {
+  grid-column: 1 / -1;
+}
+
+.platform-staff-appointment textarea,
+.platform-staff-revoke-form textarea {
+  min-height: 76px;
+}
+
+.platform-staff-list-section,
+.platform-staff-audit-section {
+  display: grid;
+  gap: 10px;
+}
+
+.platform-staff-list-section h2,
+.platform-staff-audit-section h2 {
+  margin: 0;
+}
+
+.platform-staff-member {
+  min-width: 0;
+}
+
+.platform-staff-member h3 {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+
+.platform-staff-badges,
+.platform-staff-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.platform-staff-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.platform-staff-facts dt {
+  color: var(--ag-text-low);
+  font-size: 11px;
+}
+
+.platform-staff-facts dd {
+  margin: 3px 0 0;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+
+.platform-staff-protected {
+  border-top: 1px solid var(--ag-border-soft);
+  padding-top: 10px;
+  color: var(--ag-text-mid);
+  font-size: 12px;
+}
+
+.platform-staff-revoke-form {
+  display: grid;
+  gap: 10px;
+  border-top: 1px solid var(--ag-border-soft);
+  padding-top: 10px;
+}
+
+.platform-staff-audit-event p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.platform-staff-error {
+  color: var(--ag-danger);
+}
+
+.platform-staff-success {
+  color: var(--ag-success, var(--ag-accent));
+}
+
+@media (max-width: 520px) {
+  .platform-staff-member > .row-between {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .platform-staff-badges {
+    justify-content: flex-start;
+  }
+}

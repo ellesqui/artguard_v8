@@ -1,6 +1,8 @@
 -- Forward-only profile access EXPAND stage.
 -- Apply before deploying the frontend that uses get_my_profile().
 -- This stage deliberately retains authenticated SELECT * compatibility.
+-- Do not rerun after profile-access-hardening.sql or the platform staff
+-- migration; it restores broad profile reads and the legacy is_admin helper.
 
 -- Keep the existing public-profile row access available to authenticated
 -- clients while old and new frontend bundles overlap. The existing row policy

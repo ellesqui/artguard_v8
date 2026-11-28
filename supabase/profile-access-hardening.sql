@@ -30,6 +30,16 @@ revoke select (
   is_admin
 ) on table public.profiles from public, anon, authenticated;
 
+drop policy if exists "authenticated profile inserts are non-administrative" on public.profiles;
+create policy "authenticated profile inserts are non-administrative"
+on public.profiles as restrictive
+for insert to authenticated
+with check (
+  id = auth.uid()
+  and role in ('artist', 'client')
+  and coalesce(is_admin, false) = false
+);
+
 grant select (
   id,
   name,

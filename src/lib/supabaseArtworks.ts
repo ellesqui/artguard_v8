@@ -3,6 +3,7 @@ import { recordProtectionEvent } from './supabaseProtection';
 
 export const ARTWORK_BUCKET = 'artworks';
 export const MAX_ARTWORK_BYTES = 40 * 1024 * 1024;
+export const PROTECTED_PREVIEW_URL_TTL_SECONDS = 60;
 export const ARTWORK_MIME_TYPES = ['image/jpeg', 'image/png'] as const;
 
 export type ArtworkProtectionLevel = 'standard' | 'enhanced' | 'maximum';
@@ -508,16 +509,19 @@ export async function createPublicPortfolioSignedUrl(
 
 export async function createProtectedPathSignedUrl(
   protectedStoragePath: string,
-  expiresInSeconds = 60,
 ): Promise<string> {
   if (!supabase) throw new Error('Secure artwork storage is not configured.');
   const pathSegments = protectedStoragePath.split('/');
   if (pathSegments.length < 3 || pathSegments[1] !== 'protected' || !pathSegments[0]) {
     throw new Error('This protected preview path is invalid.');
   }
+  const { data: isAdmin, error: authorizationError } = await supabase.rpc('is_current_user_admin');
+  if (authorizationError) throw authorizationError;
+  if (isAdmin !== true) throw new Error('Active platform staff access is required for verification previews.');
+
   const { data, error } = await supabase.storage
     .from(ARTWORK_BUCKET)
-    .createSignedUrl(protectedStoragePath, expiresInSeconds);
+    .createSignedUrl(protectedStoragePath, PROTECTED_PREVIEW_URL_TTL_SECONDS);
   if (error) {
     if (import.meta.env.DEV) console.error('ArtGuard admin protected preview signing failed:', { protectedStoragePath, error });
     throw error;

@@ -31,12 +31,14 @@ import { ArtistCommissionServicesPage } from '../pages/ArtistCommissionServicesP
 import { AdminArtistVerificationsPage } from '../pages/AdminArtistVerificationsPage';
 import { AdminAccountDeletionRequestsPage } from '../pages/AdminAccountDeletionRequestsPage';
 import { AdminContentReportsPage } from '../pages/AdminContentReportsPage';
+import { StaffManagementPage } from '../pages/StaffManagementPage';
 import { MyReportsPage } from '../pages/MyReportsPage';
 import { NotificationsPage } from '../pages/NotificationsPage';
 import { FindArtistPage } from '../pages/FindArtistPage';
 import { RequireAuth } from './RequireAuth';
 import { RequireArtist } from './RequireArtist';
 import { RequireAdmin } from './RequireAdmin';
+import { RequirePlatformOwner } from './RequirePlatformOwner';
 
 /**
  * Central route table.
@@ -280,6 +282,16 @@ export function AppRoutes() {
             <RequireAdmin>
               <AdminContentReportsPage />
             </RequireAdmin>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/admin/staff"
+        element={
+          <RequireAuth>
+            <RequirePlatformOwner>
+              <StaffManagementPage />
+            </RequirePlatformOwner>
           </RequireAuth>
         }
       />
