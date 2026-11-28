@@ -7,6 +7,14 @@
 
 .artwork-hero-wrap {
   position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: min(68dvh, 720px);
+  max-height: calc(100dvh - 80px);
+  overflow: hidden;
+  background: var(--ag-bg-2);
 }
 
 .artwork-hero-backbtn-row {
@@ -20,6 +28,13 @@
 }
 
 .artwork-hero-tile {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  min-width: 0;
+  min-height: 0;
+  aspect-ratio: auto !important;
   border-radius: 0;
 }
 
@@ -118,8 +133,8 @@
 }
 
 /* ============ Desktop two-pane artwork view ============
-   Mobile/tablet: hero image scrolls full-bleed above the info block,
-   unchanged. Desktop: the artwork gets a proper "media viewer" layout
+   Mobile/tablet: a viewport-bounded image viewer scrolls above the info
+   block. Desktop: the artwork gets a proper "media viewer" layout
    instead — a large image pane that stays put (position: sticky) while a
    fixed-width sidebar with the author/caption/comments scrolls next to
    it, matching how a media viewer like Facebook's photo view relates the
@@ -139,23 +154,17 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    height: 100dvh;
+    height: calc(100dvh - 80px);
+    max-height: calc(100dvh - 80px);
     padding: 32px;
     background: var(--ag-bg-2);
   }
 
   .artwork-hero-tile {
-    /* Width is the definite dimension here — computed as "whichever is
-       smaller: the pane's available width, or the width that would make
-       the height exactly hit its cap given the aspect ratio" — then height
-       derives from that width via aspect-ratio. A plain (non-replaced,
-       empty) div with BOTH width:auto and height:auto has no content to
-       size from, so aspect-ratio alone can't produce a non-zero box; one
-       axis has to be definite, which is why this isn't width:auto. */
-    width: min(100%, calc((100dvh - 64px) * var(--hero-ar))) !important;
-    height: auto !important;
-    max-height: calc(100dvh - 64px);
-    aspect-ratio: var(--hero-ar) !important;
+    width: 100%;
+    height: 100%;
+    max-width: 100%;
+    max-height: 100%;
     border-radius: var(--ag-r-lg);
   }
 

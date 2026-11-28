@@ -8,6 +8,7 @@ interface ProtectedArtworkDisplayProps {
   className?: string;
   fitMode?: 'cover' | 'contain';
   fillContainer?: boolean;
+  scaleDownToFit?: boolean;
   onContextMenuBlocked?: () => void;
 }
 
@@ -16,11 +17,24 @@ function drawCanvasImage(
   image: HTMLImageElement,
   settings: Pick<ProtectionSettings, 'dynamic_cloaking' | 'canvas_tiling' | 'right_click_shield'>,
   fitMode: 'cover' | 'contain',
+  scaleDownToFit: boolean,
 ): void {
   const sourceWidth = image.naturalWidth;
   const sourceHeight = image.naturalHeight;
-  const width = fitMode === 'contain' ? Math.max(1, Math.round(canvas.clientWidth)) : sourceWidth;
-  const height = fitMode === 'contain' ? Math.max(1, Math.round(canvas.clientHeight)) : sourceHeight;
+  const bounds = canvas.parentElement?.getBoundingClientRect();
+  const downscale = fitMode === 'contain' && scaleDownToFit && bounds && bounds.width > 0 && bounds.height > 0
+    ? Math.min(1, bounds.width / sourceWidth, bounds.height / sourceHeight)
+    : 1;
+  const width = fitMode === 'contain'
+    ? scaleDownToFit
+      ? Math.max(1, Math.round(sourceWidth * downscale))
+      : Math.max(1, Math.round(canvas.clientWidth))
+    : sourceWidth;
+  const height = fitMode === 'contain'
+    ? scaleDownToFit
+      ? Math.max(1, Math.round(sourceHeight * downscale))
+      : Math.max(1, Math.round(canvas.clientHeight))
+    : sourceHeight;
   canvas.width = width;
   canvas.height = height;
   const context = canvas.getContext('2d');
@@ -104,13 +118,16 @@ export function ProtectedArtworkDisplay({
   className,
   fitMode = 'cover',
   fillContainer = false,
+  scaleDownToFit = false,
   onContextMenuBlocked,
 }: ProtectedArtworkDisplayProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [renderError, setRenderError] = useState<string | undefined>();
   const [sourceAspectRatio, setSourceAspectRatio] = useState<number>();
+  const [sourceSize, setSourceSize] = useState<{ width: number; height: number }>();
   const useCanvas = Boolean(settings?.canvas_tiling || settings?.dynamic_cloaking);
   const rightClickShield = Boolean(settings?.right_click_shield);
+  const containWithinBounds = scaleDownToFit && fitMode === 'contain';
 
   useEffect(() => {
     let cancelled = false;
@@ -118,9 +135,10 @@ export function ProtectedArtworkDisplay({
     const render = () => {
       if (cancelled || !image.naturalWidth || !image.naturalHeight) return;
       setSourceAspectRatio(image.naturalWidth / image.naturalHeight);
+      setSourceSize({ width: image.naturalWidth, height: image.naturalHeight });
       if (!useCanvas || !canvasRef.current || !settings) return;
       try {
-        drawCanvasImage(canvasRef.current, image, settings, fitMode);
+        drawCanvasImage(canvasRef.current, image, settings, fitMode, scaleDownToFit);
         setRenderError(undefined);
       } catch (error) {
         setRenderError(error instanceof Error ? error.message : 'Protected preview could not be rendered.');
@@ -139,7 +157,7 @@ export function ProtectedArtworkDisplay({
       cancelled = true;
       resizeObserver?.disconnect();
     };
-  }, [fitMode, settings, src, useCanvas]);
+  }, [fitMode, scaleDownToFit, settings, src, useCanvas]);
 
   const handleContextMenu = (event: React.MouseEvent) => {
     if (!rightClickShield) return;
@@ -158,8 +176,13 @@ export function ProtectedArtworkDisplay({
       onDragStart={handleDragStart}
       style={{
         width: '100%',
-        height: fillContainer || fitMode !== 'contain' ? '100%' : 'auto',
-        aspectRatio: fillContainer ? undefined : fitMode === 'contain' ? sourceAspectRatio ?? 1 : undefined,
+        height: containWithinBounds || fillContainer || fitMode !== 'contain' ? '100%' : 'auto',
+        aspectRatio: containWithinBounds || fillContainer ? undefined : fitMode === 'contain' ? sourceAspectRatio ?? 1 : undefined,
+        display: containWithinBounds ? 'flex' : undefined,
+        alignItems: containWithinBounds ? 'center' : undefined,
+        justifyContent: containWithinBounds ? 'center' : undefined,
+        minWidth: containWithinBounds ? 0 : undefined,
+        minHeight: containWithinBounds ? 0 : undefined,
       }}
     >
       {renderError ? <span role="img" aria-label={alt}>{renderError}</span> : !useCanvas ? (
@@ -168,10 +191,13 @@ export function ProtectedArtworkDisplay({
           alt={alt}
           draggable={rightClickShield ? false : undefined}
           style={{
-            width: '100%',
-            height: '100%',
+            width: containWithinBounds ? 'auto' : '100%',
+            height: containWithinBounds ? 'auto' : '100%',
+            maxWidth: containWithinBounds ? '100%' : undefined,
+            maxHeight: containWithinBounds ? '100%' : undefined,
             display: 'block',
             objectFit: fitMode,
+            objectPosition: 'center',
           }}
         />
       ) : (
@@ -179,13 +205,17 @@ export function ProtectedArtworkDisplay({
           ref={canvasRef}
           role="img"
           aria-label={alt}
+          data-source-width={sourceSize?.width}
+          data-source-height={sourceSize?.height}
           draggable={rightClickShield ? false : undefined}
           onDragStart={handleDragStart}
           style={{
-            width: '100%',
-            height: '100%',
+            width: containWithinBounds ? 'auto' : '100%',
+            height: containWithinBounds ? 'auto' : '100%',
+            maxWidth: containWithinBounds ? '100%' : undefined,
+            maxHeight: containWithinBounds ? '100%' : undefined,
             display: 'block',
-            objectFit: fitMode === 'contain' ? 'fill' : fitMode,
+            objectFit: fitMode === 'contain' ? 'contain' : fitMode,
           }}
         />
       )}

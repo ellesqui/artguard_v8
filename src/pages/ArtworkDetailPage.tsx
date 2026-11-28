@@ -160,13 +160,15 @@ export function ArtworkDetailPage() {
         <ArtTile
           variant={post.image}
           className="artwork-hero-tile"
-          style={{ width: '100%', aspectRatio: Math.max(post.aspectRatio, 0.7), ['--hero-ar' as string]: Math.max(post.aspectRatio, 0.7) }}
+          style={{ width: '100%', height: '100%' }}
         >
           {post.previewUrl && (
             <ProtectedArtworkDisplay
               src={post.previewUrl}
               alt={`${post.title ?? 'Protected artwork'} by ${post.artistName}`}
               settings={post.protectionSettings}
+              fitMode="contain"
+              scaleDownToFit
             />
           )}
         </ArtTile>
