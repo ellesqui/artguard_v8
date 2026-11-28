@@ -543,12 +543,25 @@
 }
 
 .artist-profile-main > [id="artist-protected-portfolio"] {
+  min-width: 0;
   scroll-margin-top: 12px;
+}
+
+.artist-protected-portfolio-section {
+  width: 100%;
+  min-width: 0;
+  margin-bottom: 20px;
+}
+
+.artist-protected-portfolio-heading {
+  min-width: 0;
+  margin-bottom: 10px;
 }
 
 .artist-protected-portfolio {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-width: 0;
   align-items: start;
   gap: 12px;
 }
@@ -565,6 +578,27 @@
   width: 100%;
   overflow: hidden;
   aspect-ratio: 1.25;
+}
+
+.artist-protected-portfolio-copy {
+  min-width: 0;
+  padding: 10px 12px;
+  overflow-wrap: anywhere;
+}
+
+.artist-protected-portfolio-title {
+  overflow-wrap: anywhere;
+}
+
+.artist-protected-portfolio-description {
+  margin-top: 4px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.artist-protected-portfolio-error {
+  margin-top: 5px;
+  overflow-wrap: anywhere;
 }
 
 .artist-profile-header-controls > span {
@@ -661,7 +695,43 @@
   }
 
   .artist-protected-portfolio {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .artist-protected-portfolio-section {
+    margin-bottom: 14px;
+  }
+
+  .artist-protected-portfolio-heading {
+    margin-bottom: 6px;
+  }
+
+  .artist-protected-portfolio-card {
+    border-radius: 12px;
+  }
+
+  .artist-protected-portfolio-image {
+    aspect-ratio: 1.45;
+  }
+
+  .artist-protected-portfolio-copy {
+    padding: 8px 9px;
+  }
+
+  .artist-protected-portfolio-title {
+    font-size: 13px;
+    line-height: 1.3;
+  }
+
+  .artist-protected-portfolio-description {
+    font-size: 11px;
+    line-height: 1.4;
+  }
+
+  .artist-protected-portfolio-error {
+    font-size: 10px;
+    line-height: 1.35;
   }
 }
 

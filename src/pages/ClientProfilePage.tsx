@@ -360,9 +360,14 @@ export function ClientProfilePage() {
             }}
           />
           <div className="profile-cover-actions">
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => coverFileInputRef.current?.click()}>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm profile-cover-change-button"
+              onClick={() => coverFileInputRef.current?.click()}
+              aria-label={coverDraft ? 'Choose another cover photo' : 'Change cover photo'}
+              title={coverDraft ? 'Choose another cover photo' : 'Change cover photo'}
+            >
               <Icon name="image" />
-              {coverDraft ? 'Choose Another' : 'Change Cover Photo'}
             </button>
             {coverDraft && (
               <>
@@ -792,7 +797,7 @@ export function ClientProfilePage() {
       >
         <div className="client-profile-hero">
           {coverBanner}
-          <section className="client-profile-identity-card" aria-label="Client profile">
+          <section className="client-profile-identity-card profile-self-header" aria-label="Client profile">
             <div className="client-profile-identity-body">
               <div className="client-profile-identity">
                 <ProfileAvatar

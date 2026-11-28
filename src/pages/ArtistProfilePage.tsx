@@ -818,9 +818,14 @@ export function ArtistProfilePage() {
             }}
           />
           <div className="profile-cover-actions">
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => coverFileInputRef.current?.click()}>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm profile-cover-change-button"
+              onClick={() => coverFileInputRef.current?.click()}
+              aria-label={coverDraft ? 'Choose another cover photo' : 'Change cover photo'}
+              title={coverDraft ? 'Choose another cover photo' : 'Change cover photo'}
+            >
               <Icon name="image" />
-              {coverDraft ? 'Choose Another' : 'Change Cover Photo'}
             </button>
             {coverDraft && (
               <>
@@ -954,7 +959,7 @@ export function ArtistProfilePage() {
     >
       <div className="artist-profile-hero">
       {coverBanner}
-        <section className="artist-profile-header" aria-label="Artist profile">
+        <section className={`artist-profile-header${isSelf ? ' profile-self-header' : ''}`} aria-label="Artist profile">
           <div className="artist-profile-info">
             <div className="artist-profile-identity">
               <ProfileAvatar
@@ -1196,8 +1201,8 @@ export function ArtistProfilePage() {
           </section>
         )}
 
-        {profile.source === 'supabase' && <div id="artist-protected-portfolio" style={{ marginBottom: 20 }}>
-          <div className="row-between" style={{ marginBottom: 10 }}>
+        {profile.source === 'supabase' && <div id="artist-protected-portfolio" className="artist-protected-portfolio-section">
+          <div className="row-between artist-protected-portfolio-heading">
             <span className="section-title">Protected Portfolio</span>
             <Icon name="grid" style={{ width: 14, height: 14, stroke: 'var(--ag-text-low)' }} />
           </div>
@@ -1223,10 +1228,10 @@ export function ArtistProfilePage() {
                     <span className="t-xs c-low" style={{ padding: 10, textAlign: 'center' }}>Preview unavailable</span>
                   )}
                 </div>
-                <div style={{ padding: '10px 12px' }}>
-                  <div className="t-sm fw-600">{artwork.title}</div>
-                  {artwork.description && <div className="t-xs c-mid" style={{ marginTop: 4, lineHeight: 1.5 }}>{artwork.description}</div>}
-                  {portfolioUnavailableIds.has(artwork.id) && <div className="t-xs protection-artwork-error" style={{ marginTop: 5 }}>Protected preview unavailable</div>}
+                <div className="artist-protected-portfolio-copy">
+                  <div className="t-sm fw-600 artist-protected-portfolio-title">{artwork.title}</div>
+                  {artwork.description && <div className="t-xs c-mid artist-protected-portfolio-description">{artwork.description}</div>}
+                  {portfolioUnavailableIds.has(artwork.id) && <div className="t-xs protection-artwork-error artist-protected-portfolio-error">Protected preview unavailable</div>}
                 </div>
               </article>
             ))}
