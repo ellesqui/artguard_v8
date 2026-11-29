@@ -2046,7 +2046,7 @@
 .workspace-layout .workspace-commission-payment-card { margin-bottom: 24px !important; }
 
 /* Desktop Commission Workspace redesign: responsive layout with content hierarchy */
-@media (min-width: 1000px) {
+@media (min-width: 768px) {
   .workspace-layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
