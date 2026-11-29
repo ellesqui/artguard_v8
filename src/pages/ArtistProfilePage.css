@@ -777,3 +777,14 @@
     padding: 16px;
   }
 }
+
+@media (max-width: 768px) {
+  .account-dialog.artist-reviews-dialog {
+    width: calc(100vw - 32px) !important;
+    max-width: calc(100vw - 32px) !important;
+    margin-inline: auto !important;
+    box-sizing: border-box;
+    left: 50% !important;
+    transform: translateX(-50%);
+  }
+}
