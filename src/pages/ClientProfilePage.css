@@ -353,11 +353,11 @@
   .client-profile-direct-requests-dialog {
     width: 90vw !important;
     max-width: 480px !important;
-    max-height: 60dvh;
+    max-height: 48dvh;
     margin: 0 auto;
-    padding: 14px;
+    padding: 10px;
     box-sizing: border-box;
-    border-radius: 18px;
+    border-radius: 16px;
     background: var(--ag-surface);
     border: 1px solid var(--ag-border);
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
@@ -365,7 +365,7 @@
 
   .client-profile-direct-requests-dialog-header {
     gap: 8px;
-    margin-bottom: 10px;
+    margin-bottom: 6px;
   }
 
   .client-profile-direct-requests-dialog-header .section-title {
