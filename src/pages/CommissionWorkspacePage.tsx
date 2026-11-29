@@ -2145,6 +2145,22 @@ export function CommissionWorkspacePage() {
           </section>
         )}
 
+        {finalDeliveryRequired && ['IN_PROGRESS', 'REVISION_REQUESTED', 'COMPLETED'].includes(realCommission.status) && (
+          <FinalDeliverySection
+            commissionId={realCommission.id}
+            commissionStatus={realCommission.status}
+            finalDeliveryRequired={realCommission.final_delivery_required}
+            artistId={realCommission.artist_id}
+            clientId={realCommission.client_id}
+            viewerId={user.id}
+            viewerRole={user.role}
+            milestones={milestones}
+            milestonesLoading={milestonesLoading}
+            onAcceptanceStatusChange={handleFinalDeliveryAcceptanceStatusChange}
+            onNotice={showToast}
+          />
+        )}
+
           </div>
           <div className="workspace-right-column">
 {(realCommission.status === 'IN_PROGRESS' || realCommission.status === 'REVISION_REQUESTED' || realCommission.status === 'COMPLETED') && (
@@ -2211,21 +2227,7 @@ export function CommissionWorkspacePage() {
 
           </div>
         </div>
-        {finalDeliveryRequired && ['IN_PROGRESS', 'REVISION_REQUESTED', 'COMPLETED'].includes(realCommission.status) && (
-          <FinalDeliverySection
-            commissionId={realCommission.id}
-            commissionStatus={realCommission.status}
-            finalDeliveryRequired={realCommission.final_delivery_required}
-            artistId={realCommission.artist_id}
-            clientId={realCommission.client_id}
-            viewerId={user.id}
-            viewerRole={user.role}
-            milestones={milestones}
-            milestonesLoading={milestonesLoading}
-            onAcceptanceStatusChange={handleFinalDeliveryAcceptanceStatusChange}
-            onNotice={showToast}
-          />
-        )}
+
 
         {['ACCEPTED', 'IN_PROGRESS', 'REVISION_REQUESTED', 'COMPLETED'].includes(realCommission.status) && (
           <div
