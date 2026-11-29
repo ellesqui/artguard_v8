@@ -1748,7 +1748,7 @@ export function CommissionWorkspacePage() {
                 onClick={openDemoPaymentConfirmation}
                 disabled={paymentActionLoading}
               >
-                Fund Escrow · {formatDemoAmount(realCommission.amount!, realCommission.currency!)}
+                {formatDemoAmount(realCommission.amount!, realCommission.currency!)}
               </button>
             )}
             {realCommission.status === 'ACCEPTED' && isArtist && (
