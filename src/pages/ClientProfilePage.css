@@ -385,8 +385,8 @@
   }
 }
 
-/* On mobile, show profile interest and Pro cards before commission requests. */
-@media (max-width: 767px) {
+/* On mobile and tablet, show profile interest and Pro cards before commission requests. */
+@media (max-width: 1023px) {
   .client-profile-columns {
     display: flex;
     flex-direction: column;
