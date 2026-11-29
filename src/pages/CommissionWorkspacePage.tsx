@@ -2149,6 +2149,53 @@ export function CommissionWorkspacePage() {
           </section>
         )}
 
+{(realCommission.status === 'IN_PROGRESS' || realCommission.status === 'REVISION_REQUESTED' || realCommission.status === 'COMPLETED') && (
+          <section className="card workspace-progress-card" style={{ marginBottom: 16 }}>
+            <div className="workspace-section-heading">
+              <h2>Progress Updates</h2>
+              <p>Informational updates do not replace formal milestone or deliverable approval.</p>
+            </div>
+            {progressUpdates[0] && (
+              <div className="workspace-latest-progress">
+                <strong>{progressUpdates[0].progress_percent}% complete</strong>
+                <p>{progressUpdates[0].note}</p>
+                <time>{new Date(progressUpdates[0].created_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</time>
+              </div>
+            )}
+            {progressLoading && <div className="t-xs c-low" role="status">Loading progress…</div>}
+            {!progressLoading && progressError && <div className="t-xs c-danger" role="alert">{progressError}</div>}
+            {!progressLoading && !progressError && progressUpdates.length === 0 && <div className="t-sm c-low">No progress updates yet.</div>}
+            {!progressLoading && !progressError && progressUpdates.length > 1 && (
+              <details className="workspace-progress-history-disclosure">
+                <summary>Earlier updates ({progressUpdates.length - 1})</summary>
+                <div className="workspace-progress-history">
+                  {progressUpdates.slice(1).map((update) => (
+                    <article key={update.id}>
+                      <div className="row-between gap-10">
+                        <strong>{update.progress_percent}%</strong>
+                        <time>{new Date(update.created_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</time>
+                      </div>
+                      <p>{update.note}</p>
+                    </article>
+                  ))}
+                </div>
+              </details>
+            )}
+            {isArtist && realCommission.status === 'IN_PROGRESS' && (
+              <details className="workspace-progress-form-disclosure">
+                <summary>Post an informational update</summary>
+                <form onSubmit={(event) => void handlePostProgress(event)} className="workspace-progress-form">
+                  <label className="field-label" htmlFor="progress-percent">Progress</label>
+                  <input id="progress-percent" className="input-field" type="number" min="0" max="100" step="1" value={progressPercent} onChange={(event) => setProgressPercent(event.target.value)} />
+                  <label className="field-label" htmlFor="progress-note">Update</label>
+                  <textarea id="progress-note" className="textarea-field" rows={3} value={progressNote} onChange={(event) => setProgressNote(event.target.value)} placeholder="Describe the latest work update." />
+                  <button type="submit" className="btn btn-secondary" disabled={postingProgress}>{postingProgress ? 'Posting…' : 'Post Progress Update'}</button>
+                </form>
+              </details>
+            )}
+          </section>
+        )}
+
         {finalDeliveryRequired && ['IN_PROGRESS', 'REVISION_REQUESTED', 'COMPLETED'].includes(realCommission.status) && (
           <FinalDeliverySection
             commissionId={realCommission.id}
@@ -2198,53 +2245,6 @@ export function CommissionWorkspacePage() {
 
         </aside>
         <aside className="workspace-sidebar-secondary" aria-label="Additional transaction details">
-        {(realCommission.status === 'IN_PROGRESS' || realCommission.status === 'REVISION_REQUESTED' || realCommission.status === 'COMPLETED') && (
-          <section className="card workspace-progress-card" style={{ marginBottom: 16 }}>
-            <div className="workspace-section-heading">
-              <h2>Progress Updates</h2>
-              <p>Informational updates do not replace formal milestone or deliverable approval.</p>
-            </div>
-            {progressUpdates[0] && (
-              <div className="workspace-latest-progress">
-                <strong>{progressUpdates[0].progress_percent}% complete</strong>
-                <p>{progressUpdates[0].note}</p>
-                <time>{new Date(progressUpdates[0].created_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</time>
-              </div>
-            )}
-            {progressLoading && <div className="t-xs c-low" role="status">Loading progress…</div>}
-            {!progressLoading && progressError && <div className="t-xs c-danger" role="alert">{progressError}</div>}
-            {!progressLoading && !progressError && progressUpdates.length === 0 && <div className="t-sm c-low">No progress updates yet.</div>}
-            {!progressLoading && !progressError && progressUpdates.length > 1 && (
-              <details className="workspace-progress-history-disclosure">
-                <summary>Earlier updates ({progressUpdates.length - 1})</summary>
-                <div className="workspace-progress-history">
-                  {progressUpdates.slice(1).map((update) => (
-                    <article key={update.id}>
-                      <div className="row-between gap-10">
-                        <strong>{update.progress_percent}%</strong>
-                        <time>{new Date(update.created_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</time>
-                      </div>
-                      <p>{update.note}</p>
-                    </article>
-                  ))}
-                </div>
-              </details>
-            )}
-            {isArtist && realCommission.status === 'IN_PROGRESS' && (
-              <details className="workspace-progress-form-disclosure">
-                <summary>Post an informational update</summary>
-                <form onSubmit={(event) => void handlePostProgress(event)} className="workspace-progress-form">
-                  <label className="field-label" htmlFor="progress-percent">Progress</label>
-                  <input id="progress-percent" className="input-field" type="number" min="0" max="100" step="1" value={progressPercent} onChange={(event) => setProgressPercent(event.target.value)} />
-                  <label className="field-label" htmlFor="progress-note">Update</label>
-                  <textarea id="progress-note" className="textarea-field" rows={3} value={progressNote} onChange={(event) => setProgressNote(event.target.value)} placeholder="Describe the latest work update." />
-                  <button type="submit" className="btn btn-secondary" disabled={postingProgress}>{postingProgress ? 'Posting…' : 'Post Progress Update'}</button>
-                </form>
-              </details>
-            )}
-          </section>
-        )}
-
         <details className="workspace-history">
           <summary>Transaction History <span>{historyEvents.length} event{historyEvents.length === 1 ? '' : 's'}</span></summary>
           <ol className="workspace-history-list">
