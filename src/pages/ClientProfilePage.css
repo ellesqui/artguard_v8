@@ -353,7 +353,7 @@
   .client-profile-direct-requests-dialog {
     width: 90vw !important;
     max-width: 480px !important;
-    max-height: 42dvh;
+    max-height: 30dvh;
     margin: 0 auto;
     padding: 10px;
     box-sizing: border-box;
