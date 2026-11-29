@@ -1802,12 +1802,16 @@
     margin-bottom: 18px;
   }
 
-  .workspace-next-action {
+  .workspace-commission-payment-card {
     order: 2;
   }
 
-  .workspace-main-column {
+  .workspace-next-action {
     order: 3;
+  }
+
+  .workspace-main-column {
+    order: 4;
   }
 
   .workspace-desktop-overview {
