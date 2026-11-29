@@ -2152,3 +2152,10 @@
     align-self: stretch;
   }
 }
+
+/* Preserve the mobile card sequence after Final Delivery joins the web left column. */
+@media (max-width: 767px) {
+  .workspace-main-column > .workspace-columns-independent .workspace-progress-card { order: 3; }
+  .workspace-main-column > .workspace-columns-independent .workspace-history { order: 4; }
+  .workspace-main-column > .workspace-final-delivery { order: 5; }
+}
