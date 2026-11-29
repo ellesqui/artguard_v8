@@ -2229,16 +2229,6 @@ export function CommissionWorkspacePage() {
           </div>
         )}
 
-        </main>
-        <div className="workspace-mobile-overview">{overviewContent}</div>
-        </div>
-        <div className="workspace-sidebar-stack">
-        <aside className="workspace-sidebar-primary" aria-label="Transaction summary">
-          <div className="workspace-desktop-overview">{overviewContent}</div>
-
-
-        </aside>
-        <aside className="workspace-sidebar-secondary" aria-label="Additional transaction details">
         <details className="workspace-history">
           <summary>Transaction History <span>{historyEvents.length} event{historyEvents.length === 1 ? '' : 's'}</span></summary>
           <ol className="workspace-history-list">
@@ -2253,6 +2243,18 @@ export function CommissionWorkspacePage() {
             ))}
           </ol>
         </details>
+
+        </main>
+        <div className="workspace-mobile-overview">{overviewContent}</div>
+        </div>
+        <div className="workspace-sidebar-stack">
+        <aside className="workspace-sidebar-primary" aria-label="Transaction summary">
+          <div className="workspace-desktop-overview">{overviewContent}</div>
+
+
+        </aside>
+        <aside className="workspace-sidebar-secondary" aria-label="Additional transaction details">
+        
           </aside>
           </div>
           </div>
