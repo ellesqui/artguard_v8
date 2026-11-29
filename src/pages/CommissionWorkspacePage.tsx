@@ -2190,7 +2190,7 @@ export function CommissionWorkspacePage() {
                 </div>
               )}
               <p className="workspace-payment-disclosure">
-                The amount is held until the Client approves each work stage. Each approved stage releases its allocated amount to the Artist.
+                Funds are released to the Artist as the Client approves each stage.
               </p>
             </section>
           )}
