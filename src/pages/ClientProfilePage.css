@@ -329,3 +329,53 @@
     margin-top: -8px;
   }
 }
+
+
+/* Keep the See All commission-request panel visually separated from the profile on mobile. */
+.client-profile-direct-requests-backdrop {
+  background: rgba(8, 12, 22, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+@media (max-width: 767px) {
+  .client-profile-direct-requests-backdrop {
+    box-sizing: border-box;
+    padding: 12px 12px calc(12px + var(--ag-bottom-nav-space, 0px));
+    align-items: center;
+    justify-content: center;
+  }
+
+  .client-profile-direct-requests-dialog {
+    width: min(100%, 440px) !important;
+    max-width: calc(100vw - 24px) !important;
+    max-height: calc(100dvh - 24px - var(--ag-bottom-nav-space, 0px));
+    margin: 0 auto;
+    padding: 14px;
+    box-sizing: border-box;
+    border-radius: 18px;
+    background: var(--ag-surface);
+    border: 1px solid var(--ag-border);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
+  }
+
+  .client-profile-direct-requests-dialog-header {
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .client-profile-direct-requests-dialog-header .section-title {
+    font-size: 14px;
+    line-height: 1.35;
+  }
+
+  .client-profile-direct-requests-list {
+    gap: 8px;
+    padding: 0;
+  }
+
+  .client-profile-direct-request-card {
+    padding: 12px !important;
+    border-radius: 12px;
+  }
+}
