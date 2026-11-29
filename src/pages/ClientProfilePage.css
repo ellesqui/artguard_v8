@@ -345,15 +345,15 @@
     position: fixed;
     inset: 0;
     box-sizing: border-box;
-    padding: 12px 10px calc(12px + var(--ag-bottom-nav-space, 0px));
-    align-items: center;
+    padding: 88px 10px calc(12px + var(--ag-bottom-nav-space, 0px));
+    align-items: flex-start;
     justify-content: center;
   }
 
   .client-profile-direct-requests-dialog {
     width: 90vw !important;
     max-width: 480px !important;
-    max-height: 48dvh;
+    max-height: 42dvh;
     margin: 0 auto;
     padding: 10px;
     box-sizing: border-box;
