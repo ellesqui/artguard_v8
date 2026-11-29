@@ -52,8 +52,8 @@ function isCount(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0;
 }
 
-function hasCounts<T extends Record<string, unknown>>(value: unknown, keys: (keyof T)[]): value is T {
-  return isRecord(value) && keys.every((key) => isCount(value[key as string]));
+function hasCounts(value: unknown, keys: string[]): value is Record<string, number> {
+  return isRecord(value) && keys.every((key) => isCount(value[key]));
 }
 
 function isSecurityEvent(value: unknown): value is PlatformSecurityEvent {
@@ -92,8 +92,8 @@ function parseDashboard(value: unknown): PlatformSecurityDashboard {
     || value.schema_version !== 1
     || typeof value.checked_at !== 'string'
     || value.period_days !== 30
-    || !hasCounts<PlatformSecuritySummary>(value.summary, summaryKeys)
-    || !hasCounts<PlatformSecurityCoverage>(value.coverage, coverageKeys)
+    || !hasCounts(value.summary, summaryKeys)
+    || !hasCounts(value.coverage, coverageKeys)
     || !isRecord(value.ai_crawler_monitoring)
     || value.ai_crawler_monitoring.status !== 'NOT_INSTRUMENTED'
     || typeof value.ai_crawler_monitoring.note !== 'string'
