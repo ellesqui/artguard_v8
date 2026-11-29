@@ -30,3 +30,29 @@ test('returns zero for fully refunded or incomplete refund records', () => {
     refunded_at: '2026-11-26T00:00:00Z',
   }), 0);
 });
+
+
+test('demo payment records are not counted as verified provider money', async () => {
+  const { isVerifiedProviderPayment } = await import('../src/lib/commissionPaymentAccounting.ts');
+
+  assert.equal(isVerifiedProviderPayment({
+    provider: 'DEMO_SIMULATION',
+    provider_reference: null,
+    provider_verified_at: null,
+  }), false);
+  assert.equal(isVerifiedProviderPayment({
+    provider: 'PAYMENT_PROVIDER',
+    provider_reference: 'txn_123',
+    provider_verified_at: null,
+  }), false);
+  assert.equal(isVerifiedProviderPayment({
+    provider: 'PAYMENT_PROVIDER',
+    provider_reference: null,
+    provider_verified_at: '2026-11-29T00:00:00Z',
+  }), false);
+  assert.equal(isVerifiedProviderPayment({
+    provider: 'PAYMENT_PROVIDER',
+    provider_reference: 'txn_123',
+    provider_verified_at: '2026-11-29T00:00:00Z',
+  }), true);
+});

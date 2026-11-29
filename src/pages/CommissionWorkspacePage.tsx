@@ -943,7 +943,7 @@ export function CommissionWorkspacePage() {
       setDemoPaymentDialogStep('receipt');
       setDemoPaymentConfirmOpen(false);
       setDemoPaymentDialogCommissionId(null);
-      showToast('Demo payment successful. No real money was charged or transferred.');
+      showToast('Demo payment recorded. No real funds were charged, held, or transferred.');
     } catch (error) {
       if (activeOrderId.current !== requestedCommissionId) return;
       const diagnostics = getDemoPaymentFailureDiagnostics(error, failureStage);
@@ -1260,7 +1260,7 @@ export function CommissionWorkspacePage() {
       ? { label: isClient ? 'Confirmation needed' : 'Waiting for Client', tone: 'c-warning' }
       : commissionPayment?.status === 'PAID'
         ? commissionPayment.demo_paid_at
-          ? { label: 'Paid', tone: 'c-success' }
+          ? { label: 'Demo payment recorded — no funds moved', tone: 'c-warning' }
           : commissionPayment.provider_verified_at
             ? { label: 'Paid · provider verified', tone: 'c-success' }
             : { label: 'Payment status unverified', tone: 'c-warning' }
@@ -1374,7 +1374,11 @@ export function CommissionWorkspacePage() {
       );
     }
     if (matchingPaymentIsPaid) {
-      addHistoryEvent('Payment confirmed', commissionPayment?.demo_paid_at ?? commissionPayment?.paid_at, true);
+      addHistoryEvent(
+        commissionPayment?.demo_paid_at ? 'Demo payment recorded — no funds moved' : 'Payment confirmed',
+        commissionPayment?.demo_paid_at ?? commissionPayment?.paid_at,
+        true,
+      );
     }
     addHistoryEvent(
       'Work started',
@@ -1408,14 +1412,14 @@ export function CommissionWorkspacePage() {
       }
     } else if (realCommission.status === 'ACCEPTED') {
       nextStepTitle = isArtist
-        ? requiresPaidPaymentBeforeStart && !matchingPaymentIsPaid ? 'Waiting for Client' : 'Ready to Start Work'
-        : requiresPaidPaymentBeforeStart && !matchingPaymentIsPaid ? 'Payment due' : 'Waiting for Artist to Start';
+        ? requiresPaidPaymentBeforeStart && !matchingPaymentIsPaid ? 'Waiting for Client’s demo confirmation' : 'Ready to Start Work'
+        : requiresPaidPaymentBeforeStart && !matchingPaymentIsPaid ? 'Confirm demo payment' : 'Waiting for Artist to Start';
       nextStepDescription = isClient
         ? requiresPaidPaymentBeforeStart && !matchingPaymentIsPaid
-          ? 'Pay the agreed amount to start your commission.'
+          ? 'Confirm the demo payment record to unlock the Artist’s start-work action. No real charge or escrow hold occurs.'
           : 'Your Artist will start work when they are ready.'
         : requiresPaidPaymentBeforeStart && !matchingPaymentIsPaid
-          ? 'The Client needs to confirm the payment before you can start this commission.'
+          ? 'The Client needs to confirm the demo payment record before you can start. It does not represent funds held for you.'
           : 'Start work when you are ready to begin the commission.';
     } else if (realCommission.status === 'IN_PROGRESS') {
       const nextAction = getInProgressCommissionNextAction({
@@ -1482,7 +1486,14 @@ export function CommissionWorkspacePage() {
               <div className="workspace-summary-metric workspace-summary-metric-primary">
                 <div className="workspace-agreed-price-label">
                   <span>Agreed Price</span>
-                  {collapsePaidPaymentPanel && <span className="badge badge-success workspace-paid-badge" role="status">Paid</span>}
+                  {collapsePaidPaymentPanel && (
+                    <span
+                      className={`badge ${commissionPayment?.demo_paid_at ? 'badge-warning' : 'badge-success'} workspace-paid-badge`}
+                      role="status"
+                    >
+                      {commissionPayment?.demo_paid_at ? 'Demo only' : 'Paid'}
+                    </span>
+                  )}
                 </div>
                 <strong>{formatDemoAmount(realCommission.amount!, realCommission.currency!)}</strong>
               </div>
@@ -1534,9 +1545,11 @@ export function CommissionWorkspacePage() {
             )}
           </div>
         )}
-        {isQuoteAwaitingClient && (
+        {(isQuoteAwaitingClient || (realCommission.status === 'ACCEPTED' && requiresPaidPaymentBeforeStart)) && (
           <p className="workspace-quote-payment-note">
-            Accepting the quote does not charge you. If accepted, simulated payment must be confirmed before work begins; no real money is transferred.
+            {isQuoteAwaitingClient
+              ? 'Accepting the quote does not charge you. If accepted, this build only records a demo payment; it does not charge, hold funds in escrow, or pay the Artist.'
+              : 'Demo checkout only: no real charge, escrow hold, or Artist payout occurs. Work-stage approvals currently track progress only and do not release money.'}
           </p>
         )}
       </section>
@@ -1645,7 +1658,7 @@ export function CommissionWorkspacePage() {
                 onClick={openDemoPaymentConfirmation}
                 disabled={paymentActionLoading}
               >
-                Pay {formatDemoAmount(realCommission.amount!, realCommission.currency!)}
+                Confirm demo payment · {formatDemoAmount(realCommission.amount!, realCommission.currency!)}
               </button>
             )}
             {realCommission.status === 'ACCEPTED' && isArtist && (
@@ -1783,7 +1796,7 @@ export function CommissionWorkspacePage() {
           <section id="workspace-milestones" className="card workspace-milestone-card ag-liquid-glass-soft" style={{ marginBottom: 16 }}>
             <div className="workspace-section-heading">
               <h2>Work Stages</h2>
-              <p>Milestone approval is separate from final deliverable approval.</p>
+              <p>Milestone approval tracks work progress only. It does not release payment in this build.</p>
             </div>
             {realCommission.status === 'REVISION_REQUESTED' && (
               <p className="t-xs c-warning" style={{ margin: '0 0 12px', lineHeight: 1.5 }}>
@@ -2062,8 +2075,8 @@ export function CommissionWorkspacePage() {
               )}
               <p className="workspace-payment-disclosure">
                 {isClient
-                  ? 'Simulated confirmation only. No real money will be charged or transferred.'
-                  : 'The Client needs to confirm the simulated payment before you can start this commission.'}
+                  ? 'Demo record only: no real charge, escrow hold, or transfer occurs. Artist payouts are not connected.'
+                  : 'The Client’s demo payment record is not a payout. No funds are held or available to withdraw.'}
               </p>
             </section>
           )}
@@ -2316,7 +2329,7 @@ export function CommissionWorkspacePage() {
                     <Icon name="check-circle" />
                   </div>
                   <div className="row-between workspace-demo-payment-dialog-heading">
-                    <h2 id="demo-payment-title">Payment successful</h2>
+                    <h2 id="demo-payment-title">Demo payment recorded</h2>
                   </div>
                   <div className="workspace-demo-payment-receipt">
                     <div className="workspace-demo-payment-receipt-amount">
@@ -2333,7 +2346,7 @@ export function CommissionWorkspacePage() {
                     </div>
                     <div className="workspace-demo-payment-detail">
                       <span>Payment method</span>
-                      <strong>Demo checkout</strong>
+                      <strong>Demo checkout · simulation only</strong>
                     </div>
                     <div className="workspace-demo-payment-detail">
                       <span>Transaction reference</span>
@@ -2345,7 +2358,7 @@ export function CommissionWorkspacePage() {
                     </div>
                     <div className="workspace-demo-payment-detail">
                       <span>Payment status</span>
-                      <strong className="c-success">Transfer complete</strong>
+                      <strong className="c-warning">No real funds transferred</strong>
                     </div>
                   </div>
                   <div className="account-dialog-actions">
@@ -2356,16 +2369,16 @@ export function CommissionWorkspacePage() {
                 <div className="workspace-demo-payment-processing" role="status" aria-live="polite">
                   <span className="workspace-demo-payment-spinner" aria-hidden="true" />
                   <h2 id="demo-payment-title">Processing payment</h2>
-                  <p>Confirming checkout.</p>
+                  <p>Recording the demo payment. No real charge will occur.</p>
                 </div>
               ) : (
                 <>
                   <div className="row-between workspace-demo-payment-dialog-heading">
-                    <h2 id="demo-payment-title">Payment confirmation</h2>
+                    <h2 id="demo-payment-title">Demo payment confirmation</h2>
                   </div>
                   <div className="workspace-demo-payment-receipt">
                     <div className="workspace-demo-payment-receipt-amount">
-                      <span className="t-xs c-low">Amount due</span>
+                      <span className="t-xs c-low">Demo amount</span>
                       <strong>{formatDemoAmount(realCommission.amount!, realCommission.currency!)}</strong>
                     </div>
                     <div className="workspace-demo-payment-detail">
@@ -2381,12 +2394,12 @@ export function CommissionWorkspacePage() {
                       <strong>Demo checkout</strong>
                     </div>
                   </div>
-                  <div className="workspace-demo-payment-disclaimer">Demo checkout — no real charge.</div>
+                  <div className="workspace-demo-payment-disclaimer">Demo checkout — no real charge, escrow hold, or Artist payout. This is only a test record.</div>
                   {paymentError && <div className="t-xs c-danger" role="alert" style={{ marginTop: 10 }}>{paymentError}</div>}
                   <div className="account-dialog-actions">
                     <button type="button" className="btn btn-ghost btn-sm" onClick={closeDemoPaymentDialog} disabled={paymentActionLoading}>Cancel</button>
                     <button type="button" className="btn btn-primary btn-sm" onClick={() => void handleConfirmDemoPayment()} disabled={paymentActionLoading}>
-                      Confirm Payment
+                      Confirm Demo Payment
                     </button>
                   </div>
                 </>

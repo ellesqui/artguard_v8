@@ -1,5 +1,5 @@
 import { supabase } from './supabase';
-import { netCommissionPaymentAmount } from './commissionPaymentAccounting';
+import { isVerifiedProviderPayment, netCommissionPaymentAmount } from './commissionPaymentAccounting';
 
 export type CommissionPaymentStatus = 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED' | 'VOIDED';
 
@@ -55,14 +55,12 @@ export async function listMyPaidCommissionPayments(
     .neq('commission.status', 'CANCELLED')
     .order('paid_at', { ascending: false });
   if (error) throw error;
-  return ((data ?? []) as CommissionPayment[]).filter((payment) => {
-    const isEligiblePayment = Boolean(payment.provider_verified_at)
-      || (
-        payment.provider === 'DEMO_SIMULATION'
-        && Boolean(payment.demo_paid_at)
-      );
-    return isEligiblePayment && netCommissionPaymentAmount(payment) > 0;
-  });
+  // Financial summaries only include provider-verified settlements.
+  // DEMO_SIMULATION rows are test records, not Artist earnings or Client spend.
+  return ((data ?? []) as CommissionPayment[]).filter((payment) => (
+    isVerifiedProviderPayment(payment)
+    && netCommissionPaymentAmount(payment) > 0
+  ));
 }
 
 export async function createCommissionPayment(commissionId: string): Promise<CommissionPayment> {
