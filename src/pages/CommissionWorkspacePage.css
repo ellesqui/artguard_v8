@@ -2141,3 +2141,20 @@
   .workspace-left-column, .workspace-right-column { display: contents; }
   .workspace-main-column { display: flex !important; flex-direction: column; }
 }
+
+
+/* Match Final Delivery to the left-column width on tablet/web only. */
+@media (min-width: 768px) {
+  .workspace-main-column > .workspace-final-delivery {
+    width: calc((100% - 24px) * 1.45 / 2.3);
+    max-width: 100%;
+    box-sizing: border-box;
+    align-self: flex-start;
+  }
+}
+@media (max-width: 767px) {
+  .workspace-main-column > .workspace-final-delivery {
+    width: 100%;
+    box-sizing: border-box;
+  }
+}
