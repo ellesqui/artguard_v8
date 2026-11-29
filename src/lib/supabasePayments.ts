@@ -1,7 +1,23 @@
 import { supabase } from './supabase';
-import { isVerifiedProviderPayment, netCommissionPaymentAmount } from './commissionPaymentAccounting';
+import { netCommissionPaymentAmount } from './commissionPaymentAccounting';
 
 export type CommissionPaymentStatus = 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED' | 'VOIDED';
+
+export type CommissionEscrowAllocationStatus = 'HELD' | 'RELEASED' | 'REFUNDED';
+
+export interface CommissionEscrowAllocation {
+  id: string;
+  payment_id: string;
+  commission_id: string;
+  milestone_id: string;
+  milestone_name: string;
+  sort_order: number;
+  amount: number;
+  status: CommissionEscrowAllocationStatus;
+  created_at: string;
+  released_at: string | null;
+  refunded_at: string | null;
+}
 
 export interface CommissionPayment {
   id: string;
@@ -20,6 +36,9 @@ export interface CommissionPayment {
   refunded_at: string | null;
   refunded_amount: number | null;
   created_by: string;
+  released_amount?: number;
+  held_amount?: number;
+  escrow_refunded_amount?: number;
 }
 
 function readPayment(data: unknown): CommissionPayment {
@@ -49,18 +68,38 @@ export async function listMyPaidCommissionPayments(
   const partyColumn = role === 'artist' ? 'payee_id' : 'payer_id';
   const { data, error } = await supabase
     .from('commission_payments')
-    .select('*, commission:commissions!commission_payments_commission_id_fkey!inner(status)')
+    .select('*')
     .eq(partyColumn, userId)
-    .eq('status', 'PAID')
-    .neq('commission.status', 'CANCELLED')
+    .in('status', ['PAID', 'REFUNDED'])
     .order('paid_at', { ascending: false });
   if (error) throw error;
-  // Financial summaries only include provider-verified settlements.
-  // DEMO_SIMULATION rows are test records, not Artist earnings or Client spend.
-  return ((data ?? []) as CommissionPayment[]).filter((payment) => (
-    isVerifiedProviderPayment(payment)
-    && netCommissionPaymentAmount(payment) > 0
-  ));
+  const payments = (data ?? []) as CommissionPayment[];
+  if (payments.length === 0) return [];
+
+  const { data: allocations, error: allocationError } = await supabase
+    .from('commission_escrow_allocations')
+    .select('payment_id, amount, status')
+    .in('payment_id', payments.map((payment) => payment.id));
+  if (allocationError) throw allocationError;
+
+  const totals = new Map<string, { released: number; held: number; refunded: number }>();
+  for (const allocation of allocations ?? []) {
+    const current = totals.get(allocation.payment_id) ?? { released: 0, held: 0, refunded: 0 };
+    if (allocation.status === 'RELEASED') current.released += Number(allocation.amount) || 0;
+    else if (allocation.status === 'HELD') current.held += Number(allocation.amount) || 0;
+    else if (allocation.status === 'REFUNDED') current.refunded += Number(allocation.amount) || 0;
+    totals.set(allocation.payment_id, current);
+  }
+
+  return payments.map((payment) => {
+    const total = totals.get(payment.id) ?? { released: 0, held: 0, refunded: 0 };
+    return {
+      ...payment,
+      released_amount: role === 'artist' ? Number(total.released.toFixed(2)) : undefined,
+      held_amount: Number(total.held.toFixed(2)),
+      escrow_refunded_amount: Number(total.refunded.toFixed(2)),
+    };
+  }).filter((payment) => netCommissionPaymentAmount(payment) > 0);
 }
 
 export async function createCommissionPayment(commissionId: string): Promise<CommissionPayment> {
@@ -97,4 +136,15 @@ export async function simulateCommissionPaymentRefund(paymentId: string): Promis
   });
   if (error) throw error;
   return readPayment(data);
+}
+
+export async function listCommissionEscrowAllocations(commissionId: string): Promise<CommissionEscrowAllocation[]> {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const { data, error } = await supabase
+    .from('commission_escrow_allocations')
+    .select('id, payment_id, commission_id, milestone_id, milestone_name, sort_order, amount, status, created_at, released_at, refunded_at')
+    .eq('commission_id', commissionId)
+    .order('sort_order', { ascending: true });
+  if (error) throw error;
+  return (data ?? []) as CommissionEscrowAllocation[];
 }

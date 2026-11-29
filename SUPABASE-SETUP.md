@@ -631,20 +631,11 @@ process above, then disable it after testing. No browser variable, RPC, or
 service-role client can enable it. Do not enable mock payment mutations in
 production.
 
-All such transactions are **SIMULATED / DEMO ONLY**. No real money is charged,
-received, transferred, withdrawn, or held. There is still no checkout provider,
-verified webhook, provider idempotency ledger, escrow, or artist payout
-integration. A stored `PAID` status alone is not proof that a provider charged
-or settled funds. Existing `PAID` rows remain unchanged; their missing
-verification/demo markers are not inferred.
+ArtGuard Hub uses an **in-app numeric Escrow ledger** for this project workflow. The stored amounts are application balance entries only, not cash, external provider-held funds, or withdrawable balances.
 
-Before real payment processing, select a provider and add a server-only checkout
-creation path, verify webhook signatures and event ownership server-side,
-record provider event/transaction IDs with database-enforced idempotency,
-validate amount/currency against the locked commission, and implement
-reconciled refund and payout records. Provider secrets must remain in trusted
-server/Edge Function configuration; browser-supplied payment success must
-never set a real payment to `PAID`.
+When a Client funds an accepted commission, the agreed amount is divided equally across its saved work stages. The final stage receives any cent-rounding remainder. Each Client-approved milestone releases its assigned amount to the Artist. If a commission is cancelled, only the still-held balance is returned; amounts already released for approved work remain released. The ledger is protected by participant-scoped RLS and server-side RPCs; browser clients cannot write allocation amounts or release states directly.
+
+There is no external payment-provider checkout, bank settlement, wallet withdrawal, or provider webhook integration. Do not represent this in-app numeric ledger as real-money custody or an external payment service.
 
 ## Profile privacy, avatars, and DOB
 

@@ -162,9 +162,9 @@ test('accepted payment copy is role-specific and only Clients receive the confir
   assert.match(page, /realCommission\.status === 'ACCEPTED' && isClient && canStartDemoPayment[\s\S]*?Pay /);
   assert.match(page, /realCommission\.status === 'ACCEPTED' && isArtist[\s\S]*?Start Commission/);
   assert.match(page, /realCommission\.status !== 'ACCEPTED'\s*&&\s*commissionPayment !== null/);
-  assert.match(page, /Demo checkout — no real charge/);
-  assert.match(page, /<h2 id="demo-payment-title">Demo payment confirmation<\/h2>/);
-  assert.match(page, /Confirm Demo Payment/);
+  assert.match(page, /Held in Escrow/);
+  assert.match(page, /<h2 id="demo-payment-title">Fund Escrow<\/h2>/);
+  assert.match(page, /Fund Escrow/);
   assert.doesNotMatch(page, /<div className="t-xs c-low workspace-action-note">Payment is required before work can begin/);
   assert.doesNotMatch(page, /Simulated Payment Confirmation Needed/);
   assert.doesNotMatch(page, /Confirm Simulated Payment/);
@@ -223,4 +223,18 @@ test('real commission payment UI is explicit that demo records are not escrow or
   assert.match(page, /does not release payment in this build/i);
   assert.match(page, /no real charge, escrow hold, or Artist payout/i);
   assert.doesNotMatch(page, /Transfer complete/);
+});
+
+
+test('commission workspace shows the escrow ledger and milestone release values', async () => {
+  const page = await readFile(new URL('../src/pages/CommissionWorkspacePage.tsx', import.meta.url), 'utf8');
+  const payments = await readFile(new URL('../src/lib/supabasePayments.ts', import.meta.url), 'utf8');
+  assert.match(page, /Escrow Balance/);
+  assert.match(page, /Held in Escrow/);
+  assert.match(page, /Released to Artist/);
+  assert.match(page, /Returned to Client/);
+  assert.match(page, /Fund Escrow/);
+  assert.match(payments, /commission_escrow_allocations/);
+  assert.match(payments, /released_amount/);
+  assert.doesNotMatch(page, /DEMO ONLY|Demo checkout|SIMULATED|Simulated payment/);
 });

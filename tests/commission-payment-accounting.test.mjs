@@ -56,3 +56,25 @@ test('demo payment records are not counted as verified provider money', async ()
     provider_verified_at: '2026-11-29T00:00:00Z',
   }), true);
 });
+
+
+test('artist financial totals count only the portions released from Escrow', () => {
+  assert.equal(netCommissionPaymentAmount({
+    amount: 100,
+    refunded_amount: null,
+    refunded_at: null,
+    released_amount: 25,
+  }), 25);
+  assert.equal(netCommissionPaymentAmount({
+    amount: 100,
+    refunded_amount: 75,
+    refunded_at: '2026-11-29T00:00:00Z',
+    released_amount: 25,
+  }), 25);
+  assert.equal(netCommissionPaymentAmount({
+    amount: 100,
+    refunded_amount: null,
+    refunded_at: null,
+    released_amount: 0,
+  }), 0);
+});

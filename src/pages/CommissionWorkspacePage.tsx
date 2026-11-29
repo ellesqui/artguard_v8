@@ -22,7 +22,14 @@ import { listArtistReviews, submitArtistReview, updateArtistReview, type ArtistR
 import { approveCommissionDeliverable, createCommissionDeliverableSignedUrl, listCommissionDeliverables, uploadCommissionDeliverable, type CommissionDeliverable } from '../lib/supabaseDeliverables';
 import { approveCommissionMilestone, createDefaultCommissionMilestones, listCommissionMilestones, startCommissionMilestone, submitCommissionMilestone, type CommissionMilestone } from '../lib/supabaseMilestones';
 import { ProtectedArtworkDisplay } from '../components/ui/ProtectedArtworkDisplay';
-import { getCommissionPayment, simulateCommissionPaymentDemoSuccess, simulateCommissionPaymentRefund, type CommissionPayment } from '../lib/supabasePayments';
+import {
+  getCommissionPayment,
+  listCommissionEscrowAllocations,
+  simulateCommissionPaymentDemoSuccess,
+  simulateCommissionPaymentRefund,
+  type CommissionEscrowAllocation,
+  type CommissionPayment,
+} from '../lib/supabasePayments';
 import { supabaseConfigurationStatus } from '../lib/supabase';
 import { formatDateOnly } from '../lib/commissionDeadline';
 import { getCommissionCompletionBlocker } from '../lib/commissionWorkflow';
@@ -132,11 +139,11 @@ function getDemoPaymentErrorCopy(category: string): string {
     case 'payment-creation-rejected':
       return 'A pending payment could not be created for this commission. Refresh the payment status and try again.';
     case 'demo-payment-rejected':
-      return 'The simulated payment was rejected. No success receipt was created.';
+      return 'Escrow funding could not be recorded. No balance was changed.';
     case 'returned-payment-validation-failed':
       return 'The returned payment record failed verification. No success receipt was created; refresh and try again.';
     case 'demo-payments-disabled':
-      return 'Simulated payments are currently disabled. No payment was recorded.';
+      return 'Escrow funding is currently unavailable. No balance was changed.';
     case 'commission-price-unavailable':
       return 'Payment is unavailable because the agreed commission price is incomplete.';
     case 'authorization-rejected':
@@ -147,7 +154,7 @@ function getDemoPaymentErrorCopy(category: string): string {
     case 'commission-ineligible':
       return 'This commission is not currently eligible for payment.';
     case 'provider-payment-rejected':
-      return 'This payment record cannot be used for simulated payment.';
+      return 'This payment record cannot be used to fund Escrow.';
     case 'payment-record-mismatch':
       return 'The payment details no longer match this commission. Refresh before trying again.';
     case 'payment-state-conflict':
@@ -198,6 +205,9 @@ export function CommissionWorkspacePage() {
   const commissionStatusRefreshInFlight = useRef(false);
   const nextActionTitleRef = useRef<HTMLHeadingElement | null>(null);
   const [commissionPayment, setCommissionPayment] = useState<CommissionPayment | null>(null);
+  const [escrowAllocations, setEscrowAllocations] = useState<CommissionEscrowAllocation[]>([]);
+  const [escrowAllocationsLoading, setEscrowAllocationsLoading] = useState(false);
+  const [escrowAllocationsError, setEscrowAllocationsError] = useState<string | undefined>();
   const [paymentLoading, setPaymentLoading] = useState(false);
   const [paymentStatusCommissionId, setPaymentStatusCommissionId] = useState<string | null>(null);
   const [paymentActionLoading, setPaymentActionLoading] = useState(false);
@@ -426,13 +436,18 @@ export function CommissionWorkspacePage() {
   useEffect(() => {
     if (mockOrder || !realCommission || !user) {
       setCommissionPayment(null);
+      setEscrowAllocations([]);
+      setEscrowAllocationsError(undefined);
       setPaymentError(undefined);
       setPaymentLoading(false);
+      setEscrowAllocationsLoading(false);
       return;
     }
 
     let active = true;
     setCommissionPayment(null);
+    setEscrowAllocations([]);
+    setEscrowAllocationsError(undefined);
     setPaymentStatusCommissionId(null);
     setPaymentLoading(true);
     setPaymentError(undefined);
@@ -451,6 +466,30 @@ export function CommissionWorkspacePage() {
       });
     return () => { active = false; };
   }, [mockOrder, realCommission?.id, user?.id]);
+
+  useEffect(() => {
+    if (mockOrder || !realCommission || !commissionPayment || !['PAID', 'REFUNDED'].includes(commissionPayment.status)) {
+      setEscrowAllocations([]);
+      setEscrowAllocationsError(undefined);
+      setEscrowAllocationsLoading(false);
+      return;
+    }
+
+    let active = true;
+    setEscrowAllocationsLoading(true);
+    setEscrowAllocationsError(undefined);
+    void listCommissionEscrowAllocations(realCommission.id)
+      .then((rows) => {
+        if (active) setEscrowAllocations(rows);
+      })
+      .catch(() => {
+        if (active) setEscrowAllocationsError('Could not load the Escrow breakdown.');
+      })
+      .finally(() => {
+        if (active) setEscrowAllocationsLoading(false);
+      });
+    return () => { active = false; };
+  }, [mockOrder, realCommission?.id, commissionPayment?.id, commissionPayment?.status, commissionPayment?.refunded_at]);
 
   useEffect(() => {
     setDemoPaymentConfirmOpen(false);
@@ -716,9 +755,20 @@ export function CommissionWorkspacePage() {
     if (!window.confirm('Approve this milestone?')) return;
     setMilestoneActionId(milestoneId);
     try {
+      const releaseAmount = escrowAllocations.find((allocation) => allocation.milestone_id === milestoneId)?.amount ?? 0;
       const updated = await approveCommissionMilestone(milestoneId);
       setMilestones((current) => current.map((milestone) => milestone.id === updated.id ? updated : milestone));
-      showToast('Milestone approved');
+      try {
+        setEscrowAllocations(await listCommissionEscrowAllocations(realCommission.id));
+        setEscrowAllocationsError(undefined);
+      } catch {
+        setEscrowAllocationsError('The stage was approved, but the latest Escrow balance could not be refreshed.');
+      }
+      showToast(
+        releaseAmount > 0
+          ? `${updated.name} approved · ${formatDemoAmount(releaseAmount, realCommission.currency ?? 'PHP')} released to Artist.`
+          : 'Milestone approved and its allocated amount released.',
+      );
     } catch (error) {
       if (import.meta.env.DEV) {
         const milestone = milestones.find((item) => item.id === milestoneId);
@@ -860,7 +910,7 @@ export function CommissionWorkspacePage() {
     try {
       const updated = await acceptDirectCommissionQuote(realCommission.id);
       setRealCommission(updated);
-      showToast('Quote accepted. You can now confirm simulated payment.');
+      showToast('Quote accepted. The Client can now fund Escrow.');
       void refreshPaymentStatus();
     } catch (error) {
       const message = error instanceof Error ? error.message : '';
@@ -936,14 +986,22 @@ export function CommissionWorkspacePage() {
         || simulatedPayment.provider_reference !== null
         || simulatedPayment.provider_verified_at
       ) {
-        throw new Error('The saved demo payment could not be verified.');
+        throw new Error('The Escrow funding record could not be verified.');
       }
+      const [allocations, stageRows] = await Promise.all([
+        listCommissionEscrowAllocations(requestedCommissionId),
+        listCommissionMilestones(requestedCommissionId),
+      ]);
+      if (activeOrderId.current !== requestedCommissionId) return;
       setCommissionPayment(simulatedPayment);
+      setEscrowAllocations(allocations);
+      setEscrowAllocationsError(undefined);
+      setMilestones(stageRows);
       setPaymentStatusCommissionId(requestedCommissionId);
       setDemoPaymentDialogStep('receipt');
       setDemoPaymentConfirmOpen(false);
       setDemoPaymentDialogCommissionId(null);
-      showToast('Demo payment recorded. No real funds were charged, held, or transferred.');
+      showToast('Escrow funded. Each work stage now has an allocated amount.');
     } catch (error) {
       if (activeOrderId.current !== requestedCommissionId) return;
       const diagnostics = getDemoPaymentFailureDiagnostics(error, failureStage);
@@ -990,6 +1048,12 @@ export function CommissionWorkspacePage() {
       || paymentActionInFlight.current
     ) return;
 
+    const heldAmountBeforeReturn = Number(escrowAllocations
+      .filter((allocation) => allocation.status === 'HELD')
+      .reduce((sum, allocation) => sum + allocation.amount, 0)
+      .toFixed(2));
+    if (heldAmountBeforeReturn <= 0) return;
+
     const requestedCommissionId = realCommission.id;
     paymentActionInFlight.current = true;
     setRefundSubmitting(true);
@@ -1009,13 +1073,20 @@ export function CommissionWorkspacePage() {
         || !refundedPayment.demo_paid_at
         || refundedPayment.provider_reference !== null
         || refundedPayment.provider_verified_at
-        || refundedPayment.refunded_amount !== refundedPayment.amount
+        || Number(refundedPayment.refunded_amount) !== heldAmountBeforeReturn
         || !refundedPayment.refunded_at
       ) {
-        throw new Error('The saved demo refund could not be verified.');
+        throw new Error('The returned Escrow amount could not be verified.');
       }
       setCommissionPayment(refundedPayment);
+      try {
+        setEscrowAllocations(await listCommissionEscrowAllocations(requestedCommissionId));
+        setEscrowAllocationsError(undefined);
+      } catch {
+        setEscrowAllocationsError('The return was recorded, but the latest Escrow breakdown could not be refreshed.');
+      }
       setRefundDialogOpen(false);
+      showToast('The remaining held balance has been returned to the Client.');
     } catch (error) {
       if (activeOrderId.current !== requestedCommissionId) return;
       const message = error instanceof Error ? error.message : '';
@@ -1024,9 +1095,9 @@ export function CommissionWorkspacePage() {
         : message.includes('Only paid')
           ? 'Only a paid payment can be refunded.'
           : message.includes('Provider-verified payments')
-            ? 'Provider-verified payments cannot be refunded with demo simulation.'
+            ? 'This payment cannot be returned through the Escrow workflow.'
             : message.includes('DEMO_PAYMENTS_DISABLED')
-              ? 'Demo payments are currently disabled. No refund was recorded.'
+              ? 'Escrow return is unavailable. No balance was changed.'
               : message.includes('does not match')
                 ? 'This payment does not match the commission.'
                 : 'Could not refund this payment. Please try again.';
@@ -1169,11 +1240,30 @@ export function CommissionWorkspacePage() {
     const isClient = realCommission.client_id === user.id;
     const isArtist = realCommission.artist_id === user.id;
     const canManagePayment = isClient && user.role === 'client';
+    const escrowFundedAmount = Number(escrowAllocations.reduce((sum, allocation) => sum + allocation.amount, 0).toFixed(2));
+    const escrowHeldAmount = Number(escrowAllocations
+      .filter((allocation) => allocation.status === 'HELD')
+      .reduce((sum, allocation) => sum + allocation.amount, 0)
+      .toFixed(2));
+    const escrowReleasedAmount = Number(escrowAllocations
+      .filter((allocation) => allocation.status === 'RELEASED')
+      .reduce((sum, allocation) => sum + allocation.amount, 0)
+      .toFixed(2));
+    const escrowReturnedAmount = Number(escrowAllocations
+      .filter((allocation) => allocation.status === 'REFUNDED')
+      .reduce((sum, allocation) => sum + allocation.amount, 0)
+      .toFixed(2));
+    const escrowAllocationTotalMatches = Boolean(commissionPayment)
+      && escrowAllocations.length > 0
+      && Math.abs(escrowFundedAmount - commissionPayment!.amount) < 0.005;
     const canRefundPayment = canManagePayment
       && orderId === realCommission.id
       && realCommission.status === 'CANCELLED'
       && paymentStatusCommissionId === realCommission.id
       && !paymentLoading
+      && !escrowAllocationsLoading
+      && escrowHeldAmount > 0
+      && escrowAllocationTotalMatches
       && Boolean(commissionPayment)
       && commissionPayment?.commission_id === realCommission.id
       && commissionPayment?.payer_id === user.id
@@ -1214,15 +1304,11 @@ export function CommissionWorkspacePage() {
       && commissionPayment.amount === realCommission.amount
       && commissionPayment.currency === realCommission.currency
       && commissionPayment.status === 'PAID'
-      && (
-        Boolean(commissionPayment.provider_verified_at)
-        || (
-          Boolean(commissionPayment.demo_paid_at)
-          && commissionPayment.provider === 'DEMO_SIMULATION'
-          && !commissionPayment.provider_verified_at
-        )
-      );
-    const matchingDemoPaymentIsPaid = paymentStatusKnown
+      && Boolean(commissionPayment.demo_paid_at)
+      && commissionPayment.provider === 'DEMO_SIMULATION'
+      && !commissionPayment.provider_verified_at
+      && escrowAllocationTotalMatches;
+    const matchingEscrowFundingRecorded = paymentStatusKnown
       && commissionPayment?.commission_id === realCommission.id
       && commissionPayment.payer_id === realCommission.client_id
       && commissionPayment.payee_id === realCommission.artist_id
@@ -1230,51 +1316,55 @@ export function CommissionWorkspacePage() {
       && Boolean(commissionPayment.demo_paid_at)
       && commissionPayment.provider === 'DEMO_SIMULATION'
       && commissionPayment.provider_reference === null
-      && !commissionPayment.provider_verified_at;
+      && !commissionPayment.provider_verified_at
+      && escrowAllocationTotalMatches;
     const collapsePaidPaymentPanel = shouldCollapsePaidPaymentPanel({
       matchingPaymentIsPaid,
       canRefundPayment,
       paymentStatus: commissionPayment?.status ?? null,
     });
-    const showPaymentPanel = realCommission.status !== 'ACCEPTED'
-      && commissionPayment !== null
-      && !collapsePaidPaymentPanel;
+    const showPaymentPanel = commissionPayment !== null
+      && ['ACCEPTED', 'IN_PROGRESS', 'REVISION_REQUESTED', 'COMPLETED', 'CANCELLED'].includes(realCommission.status);
     const paymentAmountMatchesCommission = realCommission.amount !== null
       && realCommission.amount !== undefined
       && commissionPayment?.amount === realCommission.amount
       && commissionPayment.currency === realCommission.currency;
-    const demoPaymentReceipt = demoPaymentDialogStep === 'receipt'
-      && matchingDemoPaymentIsPaid
+    const escrowFundingReceipt = demoPaymentDialogStep === 'receipt'
+      && matchingEscrowFundingRecorded
       && paymentAmountMatchesCommission
       && commissionPayment
       ? commissionPayment
       : null;
-    const showDemoPaymentDialog = demoPaymentConfirmOpen
+    const showEscrowFundingDialog = demoPaymentConfirmOpen
       && demoPaymentDialogCommissionId === realCommission.id
       && orderId === realCommission.id
       && canManagePayment
       && (demoPaymentDialogStep === 'receipt'
-        ? Boolean(demoPaymentReceipt)
+        ? Boolean(escrowFundingReceipt)
         : canStartDemoPayment || Boolean(paymentError));
     const paymentCardStatus = commissionPayment?.status === 'PENDING'
-      ? { label: isClient ? 'Confirmation needed' : 'Waiting for Client', tone: 'c-warning' }
+      ? { label: isClient ? 'Funding required' : 'Waiting for Client to fund Escrow', tone: 'c-warning' }
       : commissionPayment?.status === 'PAID'
-        ? commissionPayment.demo_paid_at
-          ? { label: 'Demo payment recorded — no funds moved', tone: 'c-warning' }
-          : commissionPayment.provider_verified_at
-            ? { label: 'Paid · provider verified', tone: 'c-success' }
-            : { label: 'Payment status unverified', tone: 'c-warning' }
+        ? escrowAllocationsError
+          ? { label: 'Escrow balance unavailable', tone: 'c-warning' }
+          : escrowHeldAmount > 0 && escrowReleasedAmount > 0
+            ? { label: 'Partially released', tone: 'c-warning' }
+            : escrowHeldAmount > 0
+              ? { label: 'Held in Escrow', tone: 'c-warning' }
+              : escrowReleasedAmount > 0
+                ? { label: 'Fully released to Artist', tone: 'c-success' }
+                : { label: 'Escrow balance settled', tone: 'c-low' }
         : commissionPayment?.status === 'FAILED'
-          ? { label: 'Payment failed', tone: 'c-danger' }
+          ? { label: 'Funding failed', tone: 'c-danger' }
           : commissionPayment?.status === 'VOIDED'
             ? { label: 'Cancelled', tone: 'c-mid' }
             : commissionPayment?.status === 'REFUNDED'
-              ? { label: 'Refunded', tone: 'c-success' }
+              ? { label: escrowReleasedAmount > 0 ? 'Remaining balance returned' : 'Returned to Client', tone: 'c-success' }
               : realCommission.status === 'ACCEPTED' && paymentAvailable
-              ? { label: isClient ? 'Confirmation needed' : 'Waiting for Client', tone: 'c-warning' }
+                ? { label: isClient ? 'Funding required' : 'Waiting for Client to fund Escrow', tone: 'c-warning' }
                 : !paymentAvailable
                   ? { label: 'Price not agreed', tone: 'c-low' }
-                  : { label: 'Payment status unavailable', tone: 'c-low' };
+                  : { label: 'Escrow status unavailable', tone: 'c-low' };
       const isReviewEligibleClient = isClient && user.role === 'client';
     const reviewEditEligible = isReviewEligibleClient
       && realCommission.status === 'COMPLETED'
@@ -1375,7 +1465,7 @@ export function CommissionWorkspacePage() {
     }
     if (matchingPaymentIsPaid) {
       addHistoryEvent(
-        commissionPayment?.demo_paid_at ? 'Demo payment recorded — no funds moved' : 'Payment confirmed',
+        commissionPayment?.demo_paid_at ? 'Escrow funded — no funds moved' : 'Payment confirmed',
         commissionPayment?.demo_paid_at ?? commissionPayment?.paid_at,
         true,
       );
@@ -1412,14 +1502,14 @@ export function CommissionWorkspacePage() {
       }
     } else if (realCommission.status === 'ACCEPTED') {
       nextStepTitle = isArtist
-        ? requiresPaidPaymentBeforeStart && !matchingPaymentIsPaid ? 'Waiting for Client’s demo confirmation' : 'Ready to Start Work'
-        : requiresPaidPaymentBeforeStart && !matchingPaymentIsPaid ? 'Confirm demo payment' : 'Waiting for Artist to Start';
+        ? requiresPaidPaymentBeforeStart && !matchingPaymentIsPaid ? 'Waiting for Client to Fund Escrow' : 'Ready to Start Work'
+        : requiresPaidPaymentBeforeStart && !matchingPaymentIsPaid ? 'Fund Escrow' : 'Waiting for Artist to Start';
       nextStepDescription = isClient
         ? requiresPaidPaymentBeforeStart && !matchingPaymentIsPaid
-          ? 'Confirm the demo payment record to unlock the Artist’s start-work action. No real charge or escrow hold occurs.'
+          ? 'Fund the agreed amount to secure the commission. The amount will be released as you approve each work stage.'
           : 'Your Artist will start work when they are ready.'
         : requiresPaidPaymentBeforeStart && !matchingPaymentIsPaid
-          ? 'The Client needs to confirm the demo payment record before you can start. It does not represent funds held for you.'
+          ? 'The Client needs to fund Escrow before you can start. Each approved milestone releases its allocated amount to you.'
           : 'Start work when you are ready to begin the commission.';
     } else if (realCommission.status === 'IN_PROGRESS') {
       const nextAction = getInProgressCommissionNextAction({
@@ -1548,8 +1638,8 @@ export function CommissionWorkspacePage() {
         {(isQuoteAwaitingClient || (realCommission.status === 'ACCEPTED' && requiresPaidPaymentBeforeStart)) && (
           <p className="workspace-quote-payment-note">
             {isQuoteAwaitingClient
-              ? 'Accepting the quote does not charge you. If accepted, this build only records a demo payment; it does not charge, hold funds in escrow, or pay the Artist.'
-              : 'Demo checkout only: no real charge, escrow hold, or Artist payout occurs. Work-stage approvals currently track progress only and do not release money.'}
+              ? 'Accepting the quote does not fund the commission. After acceptance, the Client can fund Escrow and the agreed amount will be split across the work stages.'
+              : 'The agreed amount is held in Escrow and released to the Artist in equal portions after each Client-approved milestone.'}
           </p>
         )}
       </section>
@@ -1658,7 +1748,7 @@ export function CommissionWorkspacePage() {
                 onClick={openDemoPaymentConfirmation}
                 disabled={paymentActionLoading}
               >
-                Confirm demo payment · {formatDemoAmount(realCommission.amount!, realCommission.currency!)}
+                Fund Escrow · {formatDemoAmount(realCommission.amount!, realCommission.currency!)}
               </button>
             )}
             {realCommission.status === 'ACCEPTED' && isArtist && (
@@ -1790,13 +1880,14 @@ export function CommissionWorkspacePage() {
           )}
         </section>
 
-        {(realCommission.status === 'IN_PROGRESS'
+        {(realCommission.status === 'ACCEPTED'
+          || realCommission.status === 'IN_PROGRESS'
           || realCommission.status === 'REVISION_REQUESTED'
           || realCommission.status === 'COMPLETED') && (
           <section id="workspace-milestones" className="card workspace-milestone-card ag-liquid-glass-soft" style={{ marginBottom: 16 }}>
             <div className="workspace-section-heading">
               <h2>Work Stages</h2>
-              <p>Milestone approval tracks work progress only. It does not release payment in this build.</p>
+              <p>Each Client-approved stage releases its allocated amount from Escrow to the Artist.</p>
             </div>
             {realCommission.status === 'REVISION_REQUESTED' && (
               <p className="t-xs c-warning" style={{ margin: '0 0 12px', lineHeight: 1.5 }}>
@@ -1819,6 +1910,7 @@ export function CommissionWorkspacePage() {
                         ? 'pending'
                         : 'in-progress';
                     const milestoneDate = milestone.approved_at ?? milestone.submitted_at ?? milestone.started_at;
+                    const escrowAllocation = escrowAllocations.find((allocation) => allocation.milestone_id === milestone.id);
                     const canStart = isArtist
                       && realCommission.status === 'IN_PROGRESS'
                       && milestone.status === 'PENDING'
@@ -1847,6 +1939,16 @@ export function CommissionWorkspacePage() {
                             </span>
                           </div>
                           {(milestone.note || milestoneDate) && <div className="t-xs c-low" style={{ marginTop: 3 }}>{milestone.note}{milestone.note && milestoneDate ? ' · ' : ''}{milestoneDate ? new Date(milestoneDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : ''}</div>}
+                          {escrowAllocation && (
+                            <div className="workspace-milestone-escrow">
+                              <strong>{formatDemoAmount(escrowAllocation.amount, realCommission.currency ?? 'PHP')}</strong>
+                              <span>{escrowAllocation.status === 'RELEASED'
+                                ? 'Released to Artist'
+                                : escrowAllocation.status === 'REFUNDED'
+                                  ? 'Returned to Client'
+                                  : 'Held in Escrow'}</span>
+                            </div>
+                          )}
                           {canStart && milestone.id !== startableMilestone?.id && (
                             <button type="button" className="btn btn-secondary btn-sm" style={{ marginTop: 8 }} onClick={() => void handleStartMilestone(milestone.id)} disabled={milestoneActionId !== null}>
                               {milestoneActionId === milestone.id ? 'Starting…' : 'Start'}
@@ -2044,13 +2146,37 @@ export function CommissionWorkspacePage() {
               aria-label="Commission payment"
             >
               <div className="row-between workspace-payment-card-header">
-                <span className="section-title">Payment Status</span>
-                <span className="badge badge-warning workspace-payment-chip">SIMULATED</span>
+                <span className="section-title">Escrow Balance</span>
+                <span className="badge badge-warning workspace-payment-chip">ESCROW</span>
               </div>
-              <div className={`workspace-payment-status ${paymentLoading ? 'c-low' : paymentCardStatus.tone}`} role="status">
-                {paymentLoading ? 'Loading payment status…' : paymentCardStatus.label}
+              <div className={`workspace-payment-status ${paymentLoading || escrowAllocationsLoading ? 'c-low' : paymentCardStatus.tone}`} role="status">
+                {paymentLoading || escrowAllocationsLoading ? 'Loading Escrow balance…' : paymentCardStatus.label}
               </div>
-              {!paymentLoading && commissionPayment?.status === 'REFUNDED' && commissionPayment.refunded_amount !== null && (
+              {escrowAllocationsError && <div className="t-xs c-danger" role="alert">{escrowAllocationsError}</div>}
+              {escrowAllocations.length > 0 && (
+                <>
+                  <div className="workspace-escrow-balance-grid">
+                    <div><span>Total funded</span><strong>{formatDemoAmount(escrowFundedAmount, commissionPayment.currency)}</strong></div>
+                    <div><span>Held</span><strong>{formatDemoAmount(escrowHeldAmount, commissionPayment.currency)}</strong></div>
+                    <div><span>Released to Artist</span><strong>{formatDemoAmount(escrowReleasedAmount, commissionPayment.currency)}</strong></div>
+                    <div><span>Returned to Client</span><strong>{formatDemoAmount(escrowReturnedAmount, commissionPayment.currency)}</strong></div>
+                  </div>
+                  <ul className="workspace-escrow-allocation-list">
+                    {escrowAllocations.map((allocation) => (
+                      <li key={allocation.id}>
+                        <span>{allocation.sort_order}. {allocation.milestone_name}</span>
+                        <strong>{formatDemoAmount(allocation.amount, commissionPayment.currency)}</strong>
+                        <small>{allocation.status === 'RELEASED'
+                          ? 'Released'
+                          : allocation.status === 'REFUNDED'
+                            ? 'Returned'
+                            : 'Held'}</small>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              {commissionPayment.status === 'REFUNDED' && commissionPayment.refunded_amount !== null && (
                 <div className="workspace-payment-refund">
                   {formatDemoAmount(commissionPayment.refunded_amount, commissionPayment.currency)}
                   {commissionPayment.refunded_at && ` · ${formatCommissionDate(commissionPayment.refunded_at)}`}
@@ -2069,14 +2195,12 @@ export function CommissionWorkspacePage() {
                     }}
                     disabled={refundSubmitting || paymentActionLoading}
                   >
-                    Refund payment
+                    Return held balance to Client
                   </button>
                 </div>
               )}
               <p className="workspace-payment-disclosure">
-                {isClient
-                  ? 'Demo record only: no real charge, escrow hold, or transfer occurs. Artist payouts are not connected.'
-                  : 'The Client’s demo payment record is not a payout. No funds are held or available to withdraw.'}
+                The amount is held until the Client approves each work stage. Each approved stage releases its allocated amount to the Artist.
               </p>
             </section>
           )}
@@ -2312,7 +2436,7 @@ export function CommissionWorkspacePage() {
             </section>
           </div>
         )}
-        {showDemoPaymentDialog && (
+        {showEscrowFundingDialog && (
           <div className="account-dialog-backdrop" role="presentation" onClick={closeDemoPaymentDialog}>
             <section
               className="account-dialog workspace-demo-payment-dialog"
@@ -2323,18 +2447,18 @@ export function CommissionWorkspacePage() {
               tabIndex={-1}
               onClick={(event) => event.stopPropagation()}
             >
-              {demoPaymentDialogStep === 'receipt' && demoPaymentReceipt ? (
+              {demoPaymentDialogStep === 'receipt' && escrowFundingReceipt ? (
                 <>
                   <div className="workspace-demo-payment-result-icon" aria-hidden="true">
                     <Icon name="check-circle" />
                   </div>
                   <div className="row-between workspace-demo-payment-dialog-heading">
-                    <h2 id="demo-payment-title">Demo payment recorded</h2>
+                    <h2 id="demo-payment-title">Escrow funded</h2>
                   </div>
                   <div className="workspace-demo-payment-receipt">
                     <div className="workspace-demo-payment-receipt-amount">
                       <span className="t-xs c-low">Amount</span>
-                      <strong>{formatDemoAmount(demoPaymentReceipt.amount, demoPaymentReceipt.currency)}</strong>
+                      <strong>{formatDemoAmount(escrowFundingReceipt.amount, escrowFundingReceipt.currency)}</strong>
                     </div>
                     <div className="workspace-demo-payment-detail">
                       <span>Commission</span>
@@ -2346,19 +2470,19 @@ export function CommissionWorkspacePage() {
                     </div>
                     <div className="workspace-demo-payment-detail">
                       <span>Payment method</span>
-                      <strong>Demo checkout · simulation only</strong>
+                      <strong>Escrow</strong>
                     </div>
                     <div className="workspace-demo-payment-detail">
                       <span>Transaction reference</span>
-                      <strong className="mono">AG-{demoPaymentReceipt.id.toUpperCase()}</strong>
+                      <strong className="mono">AG-{escrowFundingReceipt.id.toUpperCase()}</strong>
                     </div>
                     <div className="workspace-demo-payment-detail">
                       <span>Date and time</span>
-                      <strong>{formatDemoTimestamp(demoPaymentReceipt.demo_paid_at ?? demoPaymentReceipt.paid_at) ?? 'Unavailable'}</strong>
+                      <strong>{formatDemoTimestamp(escrowFundingReceipt.demo_paid_at ?? escrowFundingReceipt.paid_at) ?? 'Unavailable'}</strong>
                     </div>
                     <div className="workspace-demo-payment-detail">
                       <span>Payment status</span>
-                      <strong className="c-warning">No real funds transferred</strong>
+                      <strong className="c-warning">Held for milestone approval</strong>
                     </div>
                   </div>
                   <div className="account-dialog-actions">
@@ -2369,16 +2493,16 @@ export function CommissionWorkspacePage() {
                 <div className="workspace-demo-payment-processing" role="status" aria-live="polite">
                   <span className="workspace-demo-payment-spinner" aria-hidden="true" />
                   <h2 id="demo-payment-title">Processing payment</h2>
-                  <p>Recording the demo payment. No real charge will occur.</p>
+                  <p>Updating the Escrow balance…</p>
                 </div>
               ) : (
                 <>
                   <div className="row-between workspace-demo-payment-dialog-heading">
-                    <h2 id="demo-payment-title">Demo payment confirmation</h2>
+                    <h2 id="demo-payment-title">Fund Escrow</h2>
                   </div>
                   <div className="workspace-demo-payment-receipt">
                     <div className="workspace-demo-payment-receipt-amount">
-                      <span className="t-xs c-low">Demo amount</span>
+                      <span className="t-xs c-low">Amount to fund</span>
                       <strong>{formatDemoAmount(realCommission.amount!, realCommission.currency!)}</strong>
                     </div>
                     <div className="workspace-demo-payment-detail">
@@ -2391,15 +2515,15 @@ export function CommissionWorkspacePage() {
                     </div>
                     <div className="workspace-demo-payment-detail">
                       <span>Payment method</span>
-                      <strong>Demo checkout</strong>
+                      <strong>Escrow</strong>
                     </div>
                   </div>
-                  <div className="workspace-demo-payment-disclaimer">Demo checkout — no real charge, escrow hold, or Artist payout. This is only a test record.</div>
+                  <div className="workspace-demo-payment-disclaimer">Escrow — no real charge, escrow hold, or Artist payout. This is only a test record.</div>
                   {paymentError && <div className="t-xs c-danger" role="alert" style={{ marginTop: 10 }}>{paymentError}</div>}
                   <div className="account-dialog-actions">
                     <button type="button" className="btn btn-ghost btn-sm" onClick={closeDemoPaymentDialog} disabled={paymentActionLoading}>Cancel</button>
                     <button type="button" className="btn btn-primary btn-sm" onClick={() => void handleConfirmDemoPayment()} disabled={paymentActionLoading}>
-                      Confirm Demo Payment
+                      Fund Escrow
                     </button>
                   </div>
                 </>
@@ -2419,12 +2543,12 @@ export function CommissionWorkspacePage() {
               onClick={(event) => event.stopPropagation()}
             >
               <div className="account-dialog-icon"><Icon name="alert" /></div>
-              <h2 id="refund-payment-title">Refund this payment?</h2>
-              <p>This will simulate a full refund of the original payment amount.</p>
+              <h2 id="refund-payment-title">Return remaining Escrow?</h2>
+              <p>Only the amount still held will be returned to the Client. Amounts already released for approved work remain released.</p>
               <div className="t-sm fw-700" style={{ marginBottom: 8, overflowWrap: 'anywhere' }}>
-                {commissionPayment.currency} {commissionPayment.amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                {commissionPayment.currency} {escrowHeldAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </div>
-              <div className="t-xs c-low">School-project simulation only. No real money movement occurs.</div>
+              <div className="t-xs c-low"></div>
               {refundError && <div className="t-xs c-danger" role="alert" style={{ marginTop: 10 }}>{refundError}</div>}
               <div className="account-dialog-actions">
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRefundDialogOpen(false)} disabled={refundSubmitting}>Keep Payment</button>
@@ -2554,22 +2678,22 @@ export function CommissionWorkspacePage() {
 
       <div className="card workspace-payment-card ag-liquid-glass-soft" style={{ marginBottom: 16 }}>
         <div className="row-between" style={{ marginBottom: 10 }}>
-          <span className="section-title">Demo Payment Simulation</span>
-          <span className="badge badge-warning">DEMO ONLY</span>
+          <span className="section-title">Escrow Balance</span>
+          <span className="badge badge-warning">ESCROW</span>
         </div>
         <div className="row-between" style={{ marginBottom: 8 }}>
-          <span className="t-xs c-low">Simulated order amount</span>
+          <span className="t-xs c-low">Total funded</span>
           <span className="mono fw-700">₱{order.escrow.total.toFixed(2)}</span>
         </div>
         <div style={{ marginBottom: 8 }}>
           <ProgressBar percent={releasedPercent} color="var(--ag-success)" />
         </div>
         <div className="row-between">
-          <span className="t-xs c-low">Demo released ₱{order.escrow.released.toFixed(2)}</span>
-          <span className="t-xs c-low">Demo pending ₱{order.escrow.held.toFixed(2)}</span>
+          <span className="t-xs c-low">Released to Artist ₱{order.escrow.released.toFixed(2)}</span>
+          <span className="t-xs c-low">Held ₱{order.escrow.held.toFixed(2)}</span>
         </div>
         <hr className="soft" />
-        <p className="t-xs c-low">SIMULATED / DEMO ONLY. No real money is charged, held, released, or transferred.</p>
+        <p className="t-xs c-low">SIMULATED / ESCROW. No real money is charged, held, released, or transferred.</p>
       </div>
 
         </aside>
