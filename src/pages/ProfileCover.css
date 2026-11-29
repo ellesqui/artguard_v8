@@ -28,6 +28,12 @@
   backdrop-filter: blur(var(--ag-glass-blur-standard));
 }
 
+.profile-cover-banner > .px-hd.profile-page-toolbar {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 .app-content:has(.artist-profile-content)::part(scroll),
 .app-content:has(.client-profile-content)::part(scroll) {
   scrollbar-gutter: stable;
