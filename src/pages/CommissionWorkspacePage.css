@@ -2041,3 +2041,6 @@
 
 /* Spacing between escrow summary and next action */
 .workspace-commission-payment-card { margin-bottom: 20px; }
+
+/* Ensure visible separation between Escrow Balance and approval action on all viewport sizes */
+.workspace-layout .workspace-commission-payment-card { margin-bottom: 24px !important; }
