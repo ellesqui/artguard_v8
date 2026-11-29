@@ -4,10 +4,12 @@ import { ScreenShell } from '../components/ui/ScreenShell';
 import { IconButton } from '../components/ui/IconButton';
 import { Icon } from '../assets/icons';
 import { useAuth } from '../context/AuthContext';
+import { usePlatformStaffRole } from '../hooks/usePlatformStaffRole';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { listMyPaidCommissionPayments, type CommissionPayment } from '../lib/supabasePayments';
 import { listArtistReviews, type ArtistReview } from '../lib/supabaseReviews';
 import { listMyCommissions, type MyCommission } from '../lib/supabaseRevisions';
+import { PlatformSecurityAnalysis } from '../components/analytics/PlatformSecurityAnalysis';
 import './AnalyticsPage.css';
 
 const ACTIVE_STATUSES = new Set(['REQUESTED', 'ACCEPTED', 'IN_PROGRESS', 'REVISION_REQUESTED']);
@@ -117,11 +119,6 @@ function MockAnalyticsContent() {
             <div className="t-xs c-low">{kpi.label}</div>
           </div>
         ))}
-      </div>
-
-      <div className="card analytics-security-card analytics-empty-state-card">
-        <div className="section-title" style={{ marginBottom: 8 }}>Security Report</div>
-        <div className="t-xs c-low">No security analytics available yet.</div>
       </div>
     </div>
   );
@@ -312,11 +309,6 @@ function RealAnalyticsContent({ commissions, reviews, payments, role, reviewErro
           </div>
         </>
       )}
-
-      <div className="card analytics-security-card">
-        <div className="section-title" style={{ marginBottom: 8 }}>Security analytics</div>
-        <div className="t-xs c-low">Security event data is unavailable.</div>
-      </div>
     </div>
   );
 }
@@ -324,6 +316,7 @@ function RealAnalyticsContent({ commissions, reviews, payments, role, reviewErro
 export function AnalyticsPage() {
   const navigate = useNavigate();
   const { user, initializing } = useAuth();
+  const { role: platformStaffRole, loading: staffRoleLoading, error: staffRoleError } = usePlatformStaffRole();
   const [commissions, setCommissions] = useState<MyCommission[]>([]);
   const [reviews, setReviews] = useState<ArtistReview[]>([]);
   const [payments, setPayments] = useState<CommissionPayment[]>([]);
@@ -415,6 +408,15 @@ export function AnalyticsPage() {
         <RealAnalyticsContent commissions={commissions} reviews={reviews} payments={payments} role={user.role} reviewError={reviewError} />
       ) : (
         <div className="card t-sm c-mid" role="alert">Unable to load analytics. Please sign in again.</div>
+      )}
+      {isSupabaseConfigured && user && !initializing && !staffRoleLoading && !staffRoleError && platformStaffRole === 'owner' && (
+        <PlatformSecurityAnalysis />
+      )}
+      {isSupabaseConfigured && user && !initializing && !staffRoleLoading && Boolean(staffRoleError) && (
+        <section className="card analytics-security-card" role="alert">
+          <div className="section-title">Security Analysis unavailable</div>
+          <p className="t-xs c-mid">Platform staff access could not be verified, so Security Analysis remains unavailable. Please refresh and try again.</p>
+        </section>
       )}
     </ScreenShell>
   );

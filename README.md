@@ -79,6 +79,37 @@ All prices display in Philippine Peso (₱) — e.g. `₱2,480.50`, `₱12/mo`. 
 the currency symbol changed; every underlying numeric value in
 `src/data/mockData.ts` is untouched.
 
+## Owner-only Security Analysis
+
+The Analytics page shows Security Analysis only after the signed-in account's
+active platform staff role has been verified as Owner. The dashboard RPC repeats
+that authorization check on the server and returns catalog-level configuration
+checks plus a small, sanitized set of recent staff, account-review, moderation,
+and artwork-protection activity. Refresh is read-only; it does not create scan
+records or change policies, settings, or application data.
+
+Results distinguish `PASS`, `WARNING`, `FAIL`, and `NOT_CHECKED`. Missing tables,
+unavailable Auth project settings, and policy/function semantics outside the
+explicit checks are not treated as passing. Function ownership, SECURITY
+DEFINER, search paths, and per-function EXECUTE ACLs are inspected separately;
+authorization control flow remains `NOT_CHECKED` unless covered by a reviewed,
+versioned definition contract. Reviewed legacy `public`-only search paths are
+warnings, not passes; ACLs without a clear source contract remain
+`NOT_CHECKED`. Sensitive-table checks inspect current
+table and column privileges, including newly added columns. Workflow event
+source availability is reported separately from security-check totals, and
+workflow activity is not a verified security incident.
+
+This feature is not a penetration test or proof that the application is
+secure. It does not scan an external payment provider or execute a security
+scan. Live Supabase Auth settings and storage-policy semantics require separate
+authorized review.
+
+The local RPC definition is
+`supabase/migrations/20261129081215_platform_security_analysis.sql`. It must be
+reviewed and deployed through the normal database change process; creating the
+file does not apply it to any Supabase project.
+
 ## Post-sign-up onboarding
 
 Sign Up no longer lands directly on the Dashboard. On success it now goes:

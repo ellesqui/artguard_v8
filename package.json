@@ -9,6 +9,7 @@
     "lint": "oxlint",
     "test:auth-confirmation": "node --experimental-strip-types --test tests/auth-confirmation.test.mjs",
     "test:account-lifecycle": "node --test tests/account-lifecycle-pglite.test.js",
+    "test:security-analysis": "node --test tests/platform-security-analysis-pglite.test.mjs",
     "preview": "vite preview",
     "cap:sync": "npm run build && npx cap sync",
     "cap:android": "npm run build && npx cap sync android && npx cap open android",
