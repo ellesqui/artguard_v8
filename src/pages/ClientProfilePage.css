@@ -224,7 +224,7 @@
   display: flex;
   flex-direction: column;
   width: min(100%, 620px);
-  max-height: calc(100dvh - 40px - var(--ag-bottom-nav-space, 0px));
+  max-height: calc(100dvh - 100px - var(--ag-bottom-nav-space, 0px));
   overflow: hidden;
   padding: 20px;
 }
@@ -351,9 +351,9 @@
   }
 
   .client-profile-direct-requests-dialog {
-    width: 96vw !important;
-    max-width: 560px !important;
-    max-height: 72dvh;
+    width: 90vw !important;
+    max-width: 480px !important;
+    max-height: 60dvh;
     margin: 0 auto;
     padding: 14px;
     box-sizing: border-box;
