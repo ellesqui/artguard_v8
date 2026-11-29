@@ -155,27 +155,44 @@
 
 .platform-security-analysis {
   display: grid;
-  gap: 14px;
+  gap: 20px;
+  min-width: 0;
+  padding: 20px;
+  border-top: 3px solid var(--ag-primary);
+  background: var(--ag-surface);
 }
-
 .platform-security-analysis-heading {
-  align-items: flex-start;
-  gap: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
 }
-
-.platform-security-analysis-heading .section-title {
-  margin-bottom: 5px;
+.platform-security-analysis-heading > div { min-width: 0; }
+.platform-security-kicker {
+  display: inline-block;
+  margin-bottom: 6px;
+  color: var(--ag-text-low);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.12em;
 }
-
-.platform-security-analysis-heading p {
+.platform-security-analysis-heading h2 {
   margin: 0;
-  line-height: 1.45;
+  color: var(--ag-text-hi);
+  font: 700 21px/1.2 'Space Grotesk', sans-serif;
+  letter-spacing: -0.025em;
 }
-
+.platform-security-analysis-heading p {
+  margin: 6px 0 0;
+  color: var(--ag-text-low);
+  font-size: 12px;
+  line-height: 1.5;
+}
 .platform-security-refresh {
   flex: 0 0 auto;
-  min-height: 34px;
-  padding: 6px 12px;
+  min-height: 36px;
+  padding: 7px 13px;
   border: 1px solid var(--ag-border);
   border-radius: var(--ag-r-md);
   background: var(--ag-surface-2);
@@ -184,279 +201,273 @@
   font-size: 12px;
   cursor: pointer;
 }
-
-.platform-security-refresh:disabled {
-  cursor: wait;
-  opacity: 0.65;
+.platform-security-refresh:disabled { cursor: wait; opacity: 0.65; }
+.platform-security-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
 }
-
-.platform-security-summary {
+.platform-security-metric {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  min-height: 126px;
+  padding: 14px;
+  border: 1px solid var(--ag-border-soft);
+  border-radius: 12px;
+  background: var(--ag-surface-2);
+}
+.platform-security-metric-label {
+  color: var(--ag-text-low);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.platform-security-metric strong {
+  color: var(--ag-text-hi);
+  font: 700 27px/1 'Space Grotesk', sans-serif;
+  letter-spacing: -0.03em;
+}
+.platform-security-metric small {
+  color: var(--ag-text-low);
+  font-size: 10px;
+  line-height: 1.4;
+}
+.platform-security-metric-warning { border-color: color-mix(in srgb, var(--ag-primary) 38%, var(--ag-border-soft)); }
+.platform-security-metric-danger { border-color: color-mix(in srgb, var(--ag-danger) 38%, var(--ag-border-soft)); }
+.platform-security-ai-note {
+  display: grid;
+  gap: 7px;
+  padding: 14px 16px;
+  border: 1px solid var(--ag-border);
+  border-left: 3px solid var(--ag-primary);
+  border-radius: 10px;
+  background: var(--ag-surface-2);
+}
+.platform-security-ai-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.platform-security-ai-heading strong { color: var(--ag-text-hi); font-size: 12px; }
+.platform-security-ai-heading span {
+  flex: 0 0 auto;
+  color: var(--ag-text-low);
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 0.07em;
+}
+.platform-security-ai-note p {
+  margin: 0;
+  color: var(--ag-text-low);
+  font-size: 11px;
+  line-height: 1.55;
+}
+.platform-security-section { display: grid; gap: 12px; min-width: 0; }
+.platform-security-section-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+.platform-security-section-heading > div { min-width: 0; }
+.platform-security-section-heading h3 {
+  margin: 0;
+  color: var(--ag-text-hi);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.platform-security-section-heading p {
+  margin: 4px 0 0;
+  color: var(--ag-text-low);
+  font-size: 10px;
+  line-height: 1.45;
+}
+.platform-security-section-count {
+  flex: 0 0 auto;
+  color: var(--ag-text-low);
+  font-size: 10px;
+  text-align: right;
+}
+.platform-security-coverage-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+.platform-security-coverage-card {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  min-height: 106px;
+  padding: 12px;
+  border: 1px solid var(--ag-border-soft);
+  border-radius: 10px;
+  background: var(--ag-surface-2);
+}
+.platform-security-coverage-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.platform-security-coverage-top strong { color: var(--ag-text-hi); font-size: 11px; line-height: 1.35; }
+.platform-security-coverage-top span {
+  flex: 0 0 auto;
+  color: var(--ag-text-hi);
+  font: 700 12px/1.2 'Space Grotesk', sans-serif;
+}
+.platform-security-progress {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--ag-border-soft);
+}
+.platform-security-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ag-primary);
+}
+.platform-security-coverage-card small { color: var(--ag-text-low); font-size: 10px; line-height: 1.4; }
+.platform-security-section-footnote {
+  margin: 0;
+  color: var(--ag-text-low);
+  font-size: 10px;
+  line-height: 1.5;
+}
+.platform-security-report-status-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
 }
-
-.platform-security-summary-item {
+.platform-security-report-status-grid > div {
   display: grid;
-  gap: 3px;
+  gap: 5px;
   min-width: 0;
-  padding: 10px;
-  border: 1px solid var(--ag-border-soft);
-  border-radius: 10px;
-  background: var(--ag-surface-2);
-}
-
-.platform-security-summary-item strong {
-  color: var(--ag-text-hi);
-  font: 700 18px/1.1 'Space Grotesk', sans-serif;
-}
-
-.platform-security-summary-item span {
-  color: var(--ag-text-low);
-  font-size: 11px;
-}
-
-.platform-security-last-checked {
-  margin: -5px 0 0;
-}
-
-.platform-security-check-groups {
-  display: grid;
-  gap: 8px;
-}
-
-.platform-security-group {
-  min-width: 0;
-  border: 1px solid var(--ag-border-soft);
-  border-radius: 10px;
-  overflow: hidden;
-}
-
-.platform-security-group > summary {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px;
-  color: var(--ag-text-hi);
-  font-size: 13px;
-  font-weight: 650;
-  cursor: pointer;
-}
-
-.platform-security-group > summary span {
-  color: var(--ag-text-low);
-  font-size: 11px;
-  font-weight: 400;
-}
-
-.platform-security-check-list {
-  display: grid;
-  gap: 8px;
-  padding: 0 8px 8px;
-}
-
-.security-analysis-check {
-  min-width: 0;
+  min-height: 72px;
   padding: 11px;
-  border-radius: 8px;
+  border: 1px solid var(--ag-border-soft);
+  border-radius: 9px;
   background: var(--ag-surface-2);
 }
-
-.security-analysis-check-heading {
-  align-items: flex-start;
-  gap: 10px;
+.platform-security-report-status-grid strong {
+  color: var(--ag-text-hi);
+  font: 700 18px/1 'Space Grotesk', sans-serif;
 }
-
-.security-analysis-badges {
-  display: flex;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.security-analysis-check h4,
-.platform-security-events h3 {
+.platform-security-report-status-grid span { color: var(--ag-text-low); font-size: 10px; line-height: 1.35; }
+.platform-security-activity-list {
+  display: grid;
+  gap: 0;
+  min-width: 0;
   margin: 0;
-  color: var(--ag-text-hi);
-  font-size: 12px;
-  line-height: 1.4;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+  border: 1px solid var(--ag-border-soft);
+  border-radius: 10px;
 }
-
-.security-analysis-check p {
-  margin: 7px 0 0;
-  overflow-wrap: anywhere;
-  line-height: 1.45;
+.platform-security-activity-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  min-width: 0;
+  padding: 12px;
+  background: var(--ag-surface-2);
 }
-
-.security-analysis-status {
-  flex: 0 0 auto;
-  padding: 3px 7px;
+.platform-security-activity-item + .platform-security-activity-item { border-top: 1px solid var(--ag-border-soft); }
+.platform-security-activity-copy { display: grid; gap: 5px; min-width: 0; }
+.platform-security-activity-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.platform-security-activity-meta > span:first-child {
+  color: var(--ag-text-low);
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+}
+.platform-security-event-status {
+  display: inline-flex;
+  align-items: center;
+  min-height: 18px;
+  padding: 2px 7px;
   border-radius: 999px;
-  font-size: 10px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.security-analysis-status-pass {
-  background: color-mix(in srgb, var(--ag-success) 14%, transparent);
-  color: var(--ag-success);
-}
-
-.security-analysis-status-warning,
-.security-analysis-status-not_checked {
-  background: color-mix(in srgb, var(--ag-primary) 16%, transparent);
-  color: var(--ag-text-hi);
-}
-
-.security-analysis-status-fail {
-  background: color-mix(in srgb, var(--ag-danger) 14%, transparent);
-  color: var(--ag-danger);
-}
-
-.security-analysis-severity {
-  padding: 3px 7px;
-  border: 1px solid var(--ag-border);
-  border-radius: 999px;
+  background: var(--ag-border-soft);
   color: var(--ag-text-low);
   font-size: 9px;
   font-weight: 700;
-  white-space: nowrap;
+  line-height: 1.2;
 }
-
-.security-analysis-severity-critical,
-.security-analysis-severity-high {
-  border-color: color-mix(in srgb, var(--ag-danger) 35%, var(--ag-border));
-  color: var(--ag-danger);
-}
-
-.security-analysis-severity-medium {
-  border-color: color-mix(in srgb, var(--ag-primary) 40%, var(--ag-border));
-  color: var(--ag-text-hi);
-}
-
-.security-analysis-evidence {
-  margin-top: 8px;
-  color: var(--ag-text-low);
-  font-size: 11px;
-}
-
-.security-analysis-evidence summary {
-  cursor: pointer;
-}
-
-.security-analysis-properties {
-  display: grid;
-  gap: 5px;
-  margin: 8px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.security-analysis-properties li {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 7px;
-  border-radius: 6px;
-  background: var(--ag-surface-2);
-}
-
-.security-analysis-properties li > span:first-child {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-}
-
-.security-analysis-properties strong {
-  color: var(--ag-text-hi);
-}
-
-.security-analysis-properties small {
-  overflow-wrap: anywhere;
-}
-
-.security-analysis-status-available {
-  background: color-mix(in srgb, var(--ag-success) 14%, transparent);
-  color: var(--ag-success);
-}
-
-.security-analysis-status-missing,
-.security-analysis-status-not_integrated {
+.platform-security-event-status-open,
+.platform-security-event-status-in_review {
   background: color-mix(in srgb, var(--ag-primary) 16%, transparent);
   color: var(--ag-text-hi);
 }
-
-.platform-security-events {
-  display: grid;
-  gap: 8px;
-  min-width: 0;
-  padding-top: 12px;
-  border-top: 1px solid var(--ag-border-soft);
+.platform-security-event-status-resolved,
+.platform-security-event-status-completed {
+  background: color-mix(in srgb, var(--ag-success) 14%, transparent);
+  color: var(--ag-success);
 }
-
-.platform-security-events > p {
-  margin: 0;
+.platform-security-event-status-dismissed { background: var(--ag-border-soft); color: var(--ag-text-low); }
+.platform-security-event-status-failed {
+  background: color-mix(in srgb, var(--ag-danger) 14%, transparent);
+  color: var(--ag-danger);
 }
-
-.platform-security-events ul {
-  display: grid;
-  gap: 1px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border: 1px solid var(--ag-border-soft);
-  border-radius: 8px;
-  overflow: hidden;
+.platform-security-event-status-blocked {
+  background: color-mix(in srgb, var(--ag-primary) 18%, transparent);
+  color: var(--ag-text-hi);
 }
-
-.platform-security-events li {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 10px;
-  background: var(--ag-surface-2);
-}
-
-.platform-security-events li + li {
-  border-top: 1px solid var(--ag-border-soft);
-}
-
-.platform-security-events li span {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-}
-
-.platform-security-events li strong {
+.platform-security-activity-copy > strong {
   color: var(--ag-text-hi);
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 650;
+  line-height: 1.4;
 }
-
-.platform-security-events li small,
-.platform-security-events li time {
-  color: var(--ag-text-low);
-  font-size: 10px;
-  overflow-wrap: anywhere;
-}
-
-.platform-security-events li time {
+.platform-security-activity-copy p { margin: 0; color: var(--ag-text-low); font-size: 10px; line-height: 1.45; }
+.platform-security-activity-item time {
   flex: 0 0 auto;
+  max-width: 142px;
+  color: var(--ag-text-low);
+  font-size: 9px;
+  line-height: 1.4;
   text-align: right;
 }
-
-.platform-security-incident-note {
-  padding: 9px;
-  border-radius: 8px;
-  background: var(--ag-surface-2);
+.platform-security-empty {
+  padding: 20px;
+  border: 1px dashed var(--ag-border);
+  border-radius: 10px;
+  color: var(--ag-text-low);
+  font-size: 11px;
+  text-align: center;
+}
+.platform-security-footer {
+  padding-top: 12px;
+  border-top: 1px solid var(--ag-border-soft);
+  color: var(--ag-text-low);
+  font-size: 10px;
+  line-height: 1.5;
+}
+@media (max-width: 760px) {
+  .platform-security-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .platform-security-coverage-grid { grid-template-columns: 1fr; }
+  .platform-security-report-status-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) {
+  .platform-security-analysis { gap: 16px; padding: 14px; }
+  .platform-security-analysis-heading { align-items: flex-start; }
+  .platform-security-analysis-heading h2 { font-size: 19px; }
+  .platform-security-metric { min-height: 116px; padding: 11px; }
+  .platform-security-metric strong { font-size: 24px; }
+  .platform-security-section-heading { align-items: flex-start; flex-direction: column; }
+  .platform-security-section-count { text-align: left; }
+  .platform-security-activity-item { display: grid; gap: 7px; }
+  .platform-security-activity-item time { max-width: none; text-align: left; }
 }
 
-.analytics-security-card svg {
-  display: block;
-  max-width: 100%;
-}
 
 .analytics-log-heading {
   margin: 4px 0 -2px !important;
