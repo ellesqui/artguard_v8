@@ -21,8 +21,9 @@ export interface PlatformSecurityCheck {
 export interface PlatformSecurityProperty {
   property: string;
   status: SecurityCheckStatus;
-  expected: unknown;
-  actual: unknown;
+  expected?: unknown;
+  actual?: unknown;
+  [key: string]: unknown;
 }
 
 export interface PlatformSecurityEvent {
@@ -84,11 +85,13 @@ function isSecurityCheck(value: unknown): value is PlatformSecurityCheck {
 }
 
 function isSecurityProperty(value: unknown): value is PlatformSecurityProperty {
+  // Catalog evidence is intentionally heterogeneous: some properties expose
+  // expected/actual, while others expose fields such as actual_count,
+  // expected_tgtype, or actual_match_count. Preserve those fields instead of
+  // rejecting valid RPC responses.
   return isRecord(value)
     && typeof value.property === 'string'
-    && (value.status === 'PASS' || value.status === 'WARNING' || value.status === 'FAIL' || value.status === 'NOT_CHECKED')
-    && Object.prototype.hasOwnProperty.call(value, 'expected')
-    && Object.prototype.hasOwnProperty.call(value, 'actual');
+    && (value.status === 'PASS' || value.status === 'WARNING' || value.status === 'FAIL' || value.status === 'NOT_CHECKED');
 }
 
 function isSecurityEvent(value: unknown): value is PlatformSecurityEvent {

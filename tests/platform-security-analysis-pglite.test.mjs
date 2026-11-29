@@ -307,6 +307,27 @@ test('all reviewed account lifecycle triggers pass their exact enabled contracts
   assert.ok(triggerChecks.every((check) => check.status === 'PASS'));
 });
 
+test('trigger catalog property evidence preserves heterogeneous catalog fields', async (t) => {
+  const db = await createDb(t);
+  const report = await runAsOwner(db);
+  const triggerCheck = report.checks.find(
+    (check) => check.check_id === 'database.trigger_contract.profiles.artguard_account_write_guard',
+  );
+  const nonInternal = triggerCheck.property_results.find((property) => property.property === 'Non-internal trigger');
+  const eventCoverage = triggerCheck.property_results.find((property) => property.property === 'Timing, level, and event coverage');
+  const inventory = report.checks.find((check) => check.check_id === 'database.trigger_function_inventory');
+  const inventoryCount = inventory.property_results.find((property) => property.property === 'Trigger function catalog inventory');
+
+  assert.equal(nonInternal.expected, true);
+  assert.equal(nonInternal.actual_count, 1);
+  assert.equal(Object.hasOwn(nonInternal, 'actual'), false);
+  assert.equal(eventCoverage.expected_tgtype, 27);
+  assert.equal(eventCoverage.actual_match_count, 1);
+  assert.equal(Object.hasOwn(eventCoverage, 'expected'), false);
+  assert.equal(inventoryCount.actual_count, 6);
+  assert.equal(Object.hasOwn(inventoryCount, 'expected'), false);
+});
+
 test('missing or disabled account lifecycle triggers fail instead of passing', async (t) => {
   for (const [name, triggerSql] of [
     ['missing', 'drop trigger artguard_account_write_guard on public.profiles;'],

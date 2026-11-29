@@ -55,7 +55,12 @@ function SecurityCheckCard({ check }: { check: PlatformSecurityCheck }) {
               <li key={property.property}>
                 <span>
                   <strong>{property.property}</strong>
-                  <small>Expected: {formatValue(property.expected)} · Actual: {formatValue(property.actual)}</small>
+                  <small>
+                    {Object.entries(property)
+                      .filter(([key]) => key !== 'property' && key !== 'status')
+                      .map(([key, value]) => `${key.replace(/_/g, ' ')}: ${formatValue(value)}`)
+                      .join(' · ') || 'No additional catalog values'}
+                  </small>
                 </span>
                 <span className={`security-analysis-status security-analysis-status-${property.status.toLowerCase()}`}>
                   {STATUS_LABELS[property.status]}
