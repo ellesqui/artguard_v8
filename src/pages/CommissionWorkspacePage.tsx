@@ -1867,6 +1867,59 @@ export function CommissionWorkspacePage() {
           </div>
         </section>
 
+          {showPaymentPanel && (
+            <section
+              className="card workspace-payment-card workspace-commission-payment-card ag-liquid-glass-soft"
+              aria-label="Commission payment"
+            >
+              <div className="row-between workspace-payment-card-header">
+                <span className="section-title">Escrow Balance</span>
+                <span className="badge badge-warning workspace-payment-chip">ESCROW</span>
+              </div>
+              <div className={`workspace-payment-status ${paymentLoading || escrowAllocationsLoading ? 'c-low' : paymentCardStatus.tone}`} role="status">
+                {paymentLoading || escrowAllocationsLoading ? 'Loading Escrow balance…' : paymentCardStatus.label}
+              </div>
+              {escrowAllocationsError && <div className="t-xs c-danger" role="alert">{escrowAllocationsError}</div>}
+              {escrowAllocations.length > 0 && (
+                <>
+                  <div className="workspace-escrow-balance-grid">
+                    <div><span>Total funded</span><strong>{formatDemoAmount(escrowFundedAmount, commissionPayment.currency)}</strong></div>
+                    <div><span>Held</span><strong>{formatDemoAmount(escrowHeldAmount, commissionPayment.currency)}</strong></div>
+                    <div><span>Released to Artist</span><strong>{formatDemoAmount(escrowReleasedAmount, commissionPayment.currency)}</strong></div>
+                    <div><span>Returned to Client</span><strong>{formatDemoAmount(escrowReturnedAmount, commissionPayment.currency)}</strong></div>
+                  </div>
+
+                </>
+              )}
+              {commissionPayment.status === 'REFUNDED' && commissionPayment.refunded_amount !== null && (
+                <div className="workspace-payment-refund">
+                  {formatDemoAmount(commissionPayment.refunded_amount, commissionPayment.currency)}
+                  {commissionPayment.refunded_at && ` · ${formatCommissionDate(commissionPayment.refunded_at)}`}
+                </div>
+              )}
+              {paymentError && <div className="t-xs c-danger" role="alert">{paymentError}</div>}
+              {!paymentLoading && canRefundPayment && (
+                <div className="workspace-payment-actions">
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={(event) => {
+                      refundDialogAccessibility.rememberTrigger(event.currentTarget);
+                      setRefundError(undefined);
+                      setRefundDialogOpen(true);
+                    }}
+                    disabled={refundSubmitting || paymentActionLoading}
+                  >
+                    Return held balance to Client
+                  </button>
+                </div>
+              )}
+              <p className="workspace-payment-disclosure">
+                Funds are released to the Artist as the Client approves each stage.
+              </p>
+            </section>
+          )}
+
         <main className="workspace-main-column">
         <section className="workspace-brief" aria-labelledby="workspace-brief-title">
           <h2 id="workspace-brief-title">Requirements / Brief</h2>
@@ -2142,58 +2195,7 @@ export function CommissionWorkspacePage() {
         <aside className="workspace-sidebar-primary" aria-label="Transaction summary">
           <div className="workspace-desktop-overview">{overviewContent}</div>
 
-          {showPaymentPanel && (
-            <section
-              className="card workspace-payment-card workspace-commission-payment-card ag-liquid-glass-soft"
-              aria-label="Commission payment"
-            >
-              <div className="row-between workspace-payment-card-header">
-                <span className="section-title">Escrow Balance</span>
-                <span className="badge badge-warning workspace-payment-chip">ESCROW</span>
-              </div>
-              <div className={`workspace-payment-status ${paymentLoading || escrowAllocationsLoading ? 'c-low' : paymentCardStatus.tone}`} role="status">
-                {paymentLoading || escrowAllocationsLoading ? 'Loading Escrow balance…' : paymentCardStatus.label}
-              </div>
-              {escrowAllocationsError && <div className="t-xs c-danger" role="alert">{escrowAllocationsError}</div>}
-              {escrowAllocations.length > 0 && (
-                <>
-                  <div className="workspace-escrow-balance-grid">
-                    <div><span>Total funded</span><strong>{formatDemoAmount(escrowFundedAmount, commissionPayment.currency)}</strong></div>
-                    <div><span>Held</span><strong>{formatDemoAmount(escrowHeldAmount, commissionPayment.currency)}</strong></div>
-                    <div><span>Released to Artist</span><strong>{formatDemoAmount(escrowReleasedAmount, commissionPayment.currency)}</strong></div>
-                    <div><span>Returned to Client</span><strong>{formatDemoAmount(escrowReturnedAmount, commissionPayment.currency)}</strong></div>
-                  </div>
 
-                </>
-              )}
-              {commissionPayment.status === 'REFUNDED' && commissionPayment.refunded_amount !== null && (
-                <div className="workspace-payment-refund">
-                  {formatDemoAmount(commissionPayment.refunded_amount, commissionPayment.currency)}
-                  {commissionPayment.refunded_at && ` · ${formatCommissionDate(commissionPayment.refunded_at)}`}
-                </div>
-              )}
-              {paymentError && <div className="t-xs c-danger" role="alert">{paymentError}</div>}
-              {!paymentLoading && canRefundPayment && (
-                <div className="workspace-payment-actions">
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={(event) => {
-                      refundDialogAccessibility.rememberTrigger(event.currentTarget);
-                      setRefundError(undefined);
-                      setRefundDialogOpen(true);
-                    }}
-                    disabled={refundSubmitting || paymentActionLoading}
-                  >
-                    Return held balance to Client
-                  </button>
-                </div>
-              )}
-              <p className="workspace-payment-disclosure">
-                Funds are released to the Artist as the Client approves each stage.
-              </p>
-            </section>
-          )}
         </aside>
         <aside className="workspace-sidebar-secondary" aria-label="Additional transaction details">
         {(realCommission.status === 'IN_PROGRESS' || realCommission.status === 'REVISION_REQUESTED' || realCommission.status === 'COMPLETED') && (
