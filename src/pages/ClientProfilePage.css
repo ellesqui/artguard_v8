@@ -331,8 +331,9 @@
 }
 
 
-/* Keep the See All commission-request panel visually separated from the profile on mobile. */
+/* Keep the See All panel above the profile header and compact on mobile. */
 .client-profile-direct-requests-backdrop {
+  z-index: 1000;
   background: rgba(8, 12, 22, 0.72);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
@@ -340,16 +341,19 @@
 
 @media (max-width: 767px) {
   .client-profile-direct-requests-backdrop {
+    z-index: 1000;
+    position: fixed;
+    inset: 0;
     box-sizing: border-box;
-    padding: 12px 12px calc(12px + var(--ag-bottom-nav-space, 0px));
+    padding: 12px 10px calc(12px + var(--ag-bottom-nav-space, 0px));
     align-items: center;
     justify-content: center;
   }
 
   .client-profile-direct-requests-dialog {
-    width: min(100%, 440px) !important;
-    max-width: calc(100vw - 24px) !important;
-    max-height: calc(100dvh - 24px - var(--ag-bottom-nav-space, 0px));
+    width: 96vw !important;
+    max-width: 560px !important;
+    max-height: 72dvh;
     margin: 0 auto;
     padding: 14px;
     box-sizing: border-box;
