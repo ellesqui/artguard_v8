@@ -1791,7 +1791,7 @@ export function CommissionWorkspacePage() {
               <a className="btn btn-primary" href="#commission-deliverables">Review submitted artwork</a>
             )}
             {isClient && realCommission.status === 'IN_PROGRESS' && !completionReady && !submittedDeliverableExists && submittedMilestoneExists && (
-              <a className="btn btn-primary" href="#workspace-milestones">Review submitted stage</a>
+              <a className="btn btn-primary" href="#workspace-milestones">Review</a>
             )}
             {isArtist && realCommission.status === 'IN_PROGRESS' && startableMilestone && (
               <button
@@ -2163,19 +2163,7 @@ export function CommissionWorkspacePage() {
                     <div><span>Released to Artist</span><strong>{formatDemoAmount(escrowReleasedAmount, commissionPayment.currency)}</strong></div>
                     <div><span>Returned to Client</span><strong>{formatDemoAmount(escrowReturnedAmount, commissionPayment.currency)}</strong></div>
                   </div>
-                  <ul className="workspace-escrow-allocation-list">
-                    {escrowAllocations.map((allocation) => (
-                      <li key={allocation.id}>
-                        <span>{allocation.sort_order}. {allocation.milestone_name}</span>
-                        <strong>{formatDemoAmount(allocation.amount, commissionPayment.currency)}</strong>
-                        <small>{allocation.status === 'RELEASED'
-                          ? 'Released'
-                          : allocation.status === 'REFUNDED'
-                            ? 'Returned'
-                            : 'Held'}</small>
-                      </li>
-                    ))}
-                  </ul>
+
                 </>
               )}
               {commissionPayment.status === 'REFUNDED' && commissionPayment.refunded_amount !== null && (
