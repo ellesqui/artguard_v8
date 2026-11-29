@@ -1874,10 +1874,7 @@ export function CommissionWorkspacePage() {
             >
               <div className="row-between workspace-payment-card-header">
                 <span className="section-title">Escrow Balance</span>
-                <span className="badge badge-warning workspace-payment-chip">ESCROW</span>
-              </div>
-              <div className={`workspace-payment-status ${paymentLoading || escrowAllocationsLoading ? 'c-low' : paymentCardStatus.tone}`} role="status">
-                {paymentLoading || escrowAllocationsLoading ? 'Loading Escrow balance…' : paymentCardStatus.label}
+                <span className={`badge badge-warning workspace-payment-chip ${paymentLoading || escrowAllocationsLoading ? 'c-low' : paymentCardStatus.tone}`} role="status">{paymentLoading || escrowAllocationsLoading ? 'Loading…' : paymentCardStatus.label}</span>
               </div>
               {escrowAllocationsError && <div className="t-xs c-danger" role="alert">{escrowAllocationsError}</div>}
               {escrowAllocations.length > 0 && (
@@ -1914,9 +1911,6 @@ export function CommissionWorkspacePage() {
                   </button>
                 </div>
               )}
-              <p className="workspace-payment-disclosure">
-                Funds are released to the Artist as the Client approves each stage.
-              </p>
             </section>
           )}
 
