@@ -2038,3 +2038,6 @@
   .workspace-escrow-balance-grid > div { padding: 8px; }
   .workspace-escrow-balance-grid strong { font-size: 13px; }
 }
+
+/* Spacing between escrow summary and next action */
+.workspace-commission-payment-card { margin-bottom: 20px; }
