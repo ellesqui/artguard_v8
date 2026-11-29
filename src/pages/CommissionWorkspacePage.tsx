@@ -1927,6 +1927,8 @@ export function CommissionWorkspacePage() {
           )}
         </section>
 
+        <div className="workspace-columns-independent">
+          <div className="workspace-left-column">
         {(realCommission.status === 'ACCEPTED'
           || realCommission.status === 'IN_PROGRESS'
           || realCommission.status === 'REVISION_REQUESTED'
@@ -2143,6 +2145,8 @@ export function CommissionWorkspacePage() {
           </section>
         )}
 
+          </div>
+          <div className="workspace-right-column">
 {(realCommission.status === 'IN_PROGRESS' || realCommission.status === 'REVISION_REQUESTED' || realCommission.status === 'COMPLETED') && (
           <section className="card workspace-progress-card" style={{ marginBottom: 16 }}>
             <div className="workspace-section-heading">
@@ -2190,6 +2194,23 @@ export function CommissionWorkspacePage() {
           </section>
         )}
 
+        <details className="workspace-history">
+          <summary>Transaction History <span>{historyEvents.length} event{historyEvents.length === 1 ? '' : 's'}</span></summary>
+          <ol className="workspace-history-list">
+            {historyEvents.map((event, index) => (
+              <li key={`${event.label}-${index}`}>
+                <span className="workspace-history-marker" aria-hidden="true" />
+                <div>
+                  <strong>{event.label}</strong>
+                  <time>{event.timestamp ?? 'Date not recorded'}</time>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </details>
+
+          </div>
+        </div>
         {finalDeliveryRequired && ['IN_PROGRESS', 'REVISION_REQUESTED', 'COMPLETED'].includes(realCommission.status) && (
           <FinalDeliverySection
             commissionId={realCommission.id}
@@ -2228,21 +2249,6 @@ export function CommissionWorkspacePage() {
             />
           </div>
         )}
-
-        <details className="workspace-history">
-          <summary>Transaction History <span>{historyEvents.length} event{historyEvents.length === 1 ? '' : 's'}</span></summary>
-          <ol className="workspace-history-list">
-            {historyEvents.map((event, index) => (
-              <li key={`${event.label}-${index}`}>
-                <span className="workspace-history-marker" aria-hidden="true" />
-                <div>
-                  <strong>{event.label}</strong>
-                  <time>{event.timestamp ?? 'Date not recorded'}</time>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </details>
 
         </main>
         <div className="workspace-mobile-overview">{overviewContent}</div>
