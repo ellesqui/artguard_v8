@@ -225,7 +225,7 @@ test('commission workspace shows the escrow ledger and milestone release values'
 
 
 test('legacy direct commissions keep milestone approval without an Escrow payment', async () => {
-  const migration = await readFile(new URL('../supabase/migrations/20261129023810_commission_escrow_legacy_compatibility.sql', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../supabase/migrations/20261129023648_commission_escrow_legacy_compatibility.sql', import.meta.url), 'utf8');
   assert.match(migration, /v_requires_escrow := v_commission\.service_id is not null[\s\S]*v_commission\.quote_status = 'ACCEPTED'/);
   assert.match(migration, /if v_requires_escrow then raise exception 'ESCROW_FUNDING_NOT_FOUND'/);
   assert.match(migration, /Legacy direct commissions without a payment requirement retain their existing milestone approval flow/);
