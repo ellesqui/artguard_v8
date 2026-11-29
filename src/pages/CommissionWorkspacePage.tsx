@@ -1710,7 +1710,7 @@ export function CommissionWorkspacePage() {
                     : ''}
             </div>
             <h2 id="workspace-next-action-title" ref={nextActionTitleRef} tabIndex={-1}>{nextStepTitle}</h2>
-            <p>{nextStepDescription}</p>
+            {!(isClient && realCommission.status === 'IN_PROGRESS' && submittedDeliverableExists && !completionReady) && <p>{nextStepDescription}</p>}
             {realCommission.status === 'CANCELLED' && (
               <div className="workspace-terminal-reason">
                 <strong>Cancellation reason</strong>
@@ -1788,7 +1788,7 @@ export function CommissionWorkspacePage() {
               </>
             )}
             {isClient && realCommission.status === 'IN_PROGRESS' && !completionReady && submittedDeliverableExists && (
-              <a className="btn btn-primary" href="#commission-deliverables">Review submitted artwork</a>
+              <a className="btn btn-primary" href="#commission-deliverables">Review</a>
             )}
             {isClient && realCommission.status === 'IN_PROGRESS' && !completionReady && !submittedDeliverableExists && submittedMilestoneExists && (
               <a className="btn btn-primary" href="#workspace-milestones">Review</a>
