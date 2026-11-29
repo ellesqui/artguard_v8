@@ -2044,3 +2044,75 @@
 
 /* Ensure visible separation between Escrow Balance and approval action on all viewport sizes */
 .workspace-layout .workspace-commission-payment-card { margin-bottom: 24px !important; }
+
+/* Desktop Commission Workspace redesign: responsive layout with content hierarchy */
+@media (min-width: 1000px) {
+  .workspace-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "overview escrow"
+      "action action"
+      "content content"
+      "history history";
+    grid-template-columns: minmax(0, 1.15fr) minmax(340px, 0.85fr);
+    gap: 20px 24px;
+    align-items: start;
+  }
+
+  .workspace-main-stack,
+  .workspace-sidebar-stack,
+  .workspace-sidebar-primary,
+  .workspace-sidebar-secondary {
+    display: contents;
+  }
+
+  .workspace-desktop-overview {
+    grid-area: overview;
+    min-width: 0;
+  }
+
+  .workspace-commission-payment-card {
+    grid-area: escrow;
+    min-width: 0;
+    margin: 0 !important;
+    height: 100%;
+    box-sizing: border-box;
+  }
+
+  .workspace-next-action {
+    grid-area: action;
+    margin: 0 0 4px;
+  }
+
+  .workspace-main-column {
+    grid-area: content;
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(300px, 0.85fr);
+    grid-template-areas:
+      "brief brief"
+      "milestones progress"
+      "deliverables deliverables"
+      "final final"
+      "revisions revisions";
+    gap: 20px 24px;
+    align-items: start;
+  }
+
+  .workspace-brief { grid-area: brief; margin-bottom: 0; }
+  .workspace-milestone-card { grid-area: milestones; margin-bottom: 0 !important; }
+  .workspace-progress-card { grid-area: progress; margin-bottom: 0 !important; }
+  .workspace-deliverables { grid-area: deliverables; margin-bottom: 0 !important; }
+  .workspace-main-column > [id="commission-revisions"] { grid-area: revisions; }
+  .workspace-main-column > * { min-width: 0; }
+
+  .workspace-main-column > section:not(.workspace-brief):not(.workspace-milestone-card):not(.workspace-progress-card):not(.workspace-deliverables),
+  .workspace-main-column > [class*="final-delivery"] {
+    grid-column: 1 / -1;
+  }
+
+  .workspace-history {
+    grid-area: history;
+    margin: 0;
+  }
+}
