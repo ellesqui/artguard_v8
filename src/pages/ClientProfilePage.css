@@ -384,3 +384,22 @@
     border-radius: 12px;
   }
 }
+
+/* On mobile, show profile interest and Pro cards before commission requests. */
+@media (max-width: 767px) {
+  .client-profile-columns {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .client-profile-sidebar {
+    order: -1;
+    width: 100%;
+    margin-top: 0;
+  }
+
+  .client-profile-main {
+    order: 1;
+    width: 100%;
+  }
+}
