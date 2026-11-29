@@ -90,7 +90,7 @@ function SecurityDashboardContent({ dashboard, onRefresh, refreshing }: {
 
   return (
     <section className="card analytics-security-card platform-security-analysis" aria-labelledby="security-monitoring-title">
-      <header className="platform-security-analysis-heading">
+      <div className="platform-security-analysis-heading">
         <div>
           <span className="platform-security-kicker">PLATFORM SECURITY</span>
           <h2 id="security-monitoring-title">Security Monitoring</h2>
@@ -105,7 +105,7 @@ function SecurityDashboardContent({ dashboard, onRefresh, refreshing }: {
         >
           {refreshing ? 'Refreshing…' : 'Refresh'}
         </button>
-      </header>
+      </div>
 
       <div className="platform-security-metrics" aria-label="Application security activity">
         <MetricCard

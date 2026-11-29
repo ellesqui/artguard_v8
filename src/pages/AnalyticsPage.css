@@ -162,22 +162,28 @@
   background: var(--ag-surface);
 }
 .platform-security-analysis-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: start;
+  column-gap: 12px;
+  row-gap: 6px;
+  width: 100%;
   min-width: 0;
 }
 .platform-security-analysis-heading > div {
-  flex: 1 1 auto;
+  display: block;
   width: 100%;
   min-width: 0;
 }
 .platform-security-analysis-heading h2,
 .platform-security-analysis-heading p {
+  display: block;
+  width: 100%;
   max-width: 100%;
+  white-space: normal;
   word-break: normal;
-  overflow-wrap: break-word;
+  overflow-wrap: normal;
+  hyphens: none;
 }
 .platform-security-kicker {
   display: inline-block;
@@ -203,17 +209,20 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: auto;
-  max-width: max-content;
-  flex: 0 0 auto;
-  min-height: 36px;
-  padding: 7px 13px;
+  justify-self: end;
+  align-self: start;
+  width: fit-content !important;
+  max-width: fit-content !important;
+  min-width: 0;
+  min-height: 28px;
+  height: 28px;
+  padding: 4px 8px;
   border: 1px solid var(--ag-border);
-  border-radius: var(--ag-r-md);
+  border-radius: 8px;
   background: var(--ag-surface-2);
   color: var(--ag-text-hi);
-  font: inherit;
-  font-size: 12px;
+  font: 600 10px/1.1 'Inter', sans-serif;
+  white-space: nowrap;
   cursor: pointer;
 }
 .platform-security-refresh:disabled { cursor: wait; opacity: 0.65; }
@@ -473,7 +482,16 @@
 }
 @media (max-width: 480px) {
   .platform-security-analysis { gap: 16px; padding: 14px; }
-  .platform-security-analysis-heading { align-items: flex-start; }
+  .platform-security-analysis-heading {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
+  .platform-security-refresh {
+    min-height: 26px;
+    height: 26px;
+    padding: 3px 7px;
+    font-size: 9px;
+  }
   .platform-security-analysis-heading h2 { font-size: 19px; }
   .platform-security-metric { min-height: 116px; padding: 11px; }
   .platform-security-metric strong { font-size: 24px; }
