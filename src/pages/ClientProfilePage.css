@@ -353,8 +353,8 @@
   html body .account-dialog.client-profile-direct-requests-dialog {
     width: 90vw !important;
     max-width: 480px !important;
-    height: 30dvh !important;
-    max-height: 30dvh !important;
+    height: 36dvh !important;
+    max-height: 36dvh !important;
     margin: 0 auto;
     padding: 10px;
     box-sizing: border-box;
