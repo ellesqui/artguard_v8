@@ -2092,7 +2092,7 @@
     grid-template-areas:
       "brief brief"
       "milestones progress"
-      "deliverables deliverables"
+      "deliverables history"
       "final final"
       "revisions revisions";
     gap: 20px 24px;
@@ -2102,7 +2102,7 @@
   .workspace-brief { grid-area: brief; margin-bottom: 0; }
   .workspace-milestone-card { grid-area: milestones; margin-bottom: 0 !important; }
   .workspace-progress-card { grid-area: progress; margin-bottom: 0 !important; }
-  .workspace-deliverables { grid-area: deliverables; margin-bottom: 0 !important; }
+  .workspace-deliverables { grid-area: deliverables; margin-bottom: 0 !important; min-width: 0; }\n  .workspace-history { grid-area: history; margin: 0; min-width: 0; align-self: start; }
   .workspace-main-column > [id="commission-revisions"] { grid-area: revisions; }
   .workspace-main-column > * { min-width: 0; }
 
@@ -2111,8 +2111,4 @@
     grid-column: 1 / -1;
   }
 
-  .workspace-history {
-    grid-area: history;
-    margin: 0;
-  }
 }
