@@ -2113,3 +2113,24 @@
   }
 
 }
+
+
+/* Preserve the original stacked mobile layout; desktop grid rearrangement is tablet+ only. */
+@media (max-width: 767px) {
+  .workspace-main-column {
+    display: flex !important;
+    flex-direction: column;
+    gap: 0;
+  }
+  .workspace-main-column > * {
+    grid-area: auto !important;
+    grid-column: auto !important;
+    width: 100%;
+    min-width: 0;
+  }
+  .workspace-history {
+    grid-area: auto !important;
+    width: 100%;
+    margin-top: 0;
+  }
+}
