@@ -98,7 +98,7 @@ function SecurityDashboardContent({ dashboard, onRefresh, refreshing }: {
         </div>
         <button
           type="button"
-          className="btn btn-ghost platform-security-refresh"
+          className="platform-security-refresh"
           onClick={onRefresh}
           disabled={refreshing}
           aria-label="Refresh Security Monitoring"

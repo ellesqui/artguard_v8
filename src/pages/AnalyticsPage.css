@@ -168,7 +168,17 @@
   gap: 16px;
   min-width: 0;
 }
-.platform-security-analysis-heading > div { min-width: 0; }
+.platform-security-analysis-heading > div {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+}
+.platform-security-analysis-heading h2,
+.platform-security-analysis-heading p {
+  max-width: 100%;
+  word-break: normal;
+  overflow-wrap: break-word;
+}
 .platform-security-kicker {
   display: inline-block;
   margin-bottom: 6px;
@@ -190,6 +200,11 @@
   line-height: 1.5;
 }
 .platform-security-refresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  max-width: max-content;
   flex: 0 0 auto;
   min-height: 36px;
   padding: 7px 13px;

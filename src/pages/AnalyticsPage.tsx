@@ -414,8 +414,8 @@ export function AnalyticsPage() {
       )}
       {isSupabaseConfigured && user && !initializing && !staffRoleLoading && Boolean(staffRoleError) && (
         <section className="card analytics-security-card" role="alert">
-          <div className="section-title">Security Monitoring unavailable</div>
-          <p className="t-xs c-mid">Platform staff access could not be verified, so Security Monitoring remains unavailable. Please refresh and try again.</p>
+          <div className="section-title">Security Analysis unavailable</div>
+          <p className="t-xs c-mid">Platform staff access could not be verified, so Security Analysis remains unavailable. Please refresh and try again.</p>
         </section>
       )}
     </ScreenShell>
