@@ -138,7 +138,7 @@ test('workspace keeps one primary action visible and places mobile quote context
   assert.doesNotMatch(css, /workspace-next-action-payment-required/);
   assert.match(page, /isClient && isQuoteAwaitingClient[\s\S]*?Accept Quote/);
   assert.match(page, /realCommission\.status === 'ACCEPTED' && isArtist[\s\S]*?Start Commission/);
-  assert.match(page, /workspace-quote-payment-note[\s\S]*?no real money is transferred/i);
+  assert.match(page, /workspace-quote-payment-note[\s\S]*?fund Escrow/i);
   assert.match(page, /workspace-currency-code[\s\S]*?realCommission\.proposed_currency/);
   const compactPaymentRules = css.slice(css.lastIndexOf('@media (max-width: 999px) {'));
   assert.match(compactPaymentRules, /\.workspace-commission-payment-card\s*\{\s*display:\s*flex/);
@@ -151,23 +151,17 @@ test('accepted pre-work state uses a compact notice and retains active work and 
   assert.match(page, /finalDeliveryRequired && \['IN_PROGRESS', 'REVISION_REQUESTED', 'COMPLETED'\]/);
 });
 
-test('accepted payment copy is role-specific and only Clients receive the confirmation action', async () => {
+test('accepted commission shows the Client Escrow action and keeps Artist start gated', async () => {
   const page = await readFile(new URL('../src/pages/CommissionWorkspacePage.tsx', import.meta.url), 'utf8');
 
-  assert.match(page, /Payment due/);
-  assert.match(page, /Pay \{formatDemoAmount\(realCommission\.amount!, realCommission\.currency!\)\}/);
-  assert.match(page, /Waiting for Client/);
-  assert.match(page, /The Client needs to confirm the payment before you can start this commission/);
-  assert.match(page, /Pay the agreed amount to start your commission/);
-  assert.match(page, /realCommission\.status === 'ACCEPTED' && isClient && canStartDemoPayment[\s\S]*?Pay /);
-  assert.match(page, /realCommission\.status === 'ACCEPTED' && isArtist[\s\S]*?Start Commission/);
-  assert.match(page, /realCommission\.status !== 'ACCEPTED'\s*&&\s*commissionPayment !== null/);
-  assert.match(page, /Held in Escrow/);
-  assert.match(page, /<h2 id="demo-payment-title">Fund Escrow<\/h2>/);
   assert.match(page, /Fund Escrow/);
-  assert.doesNotMatch(page, /<div className="t-xs c-low workspace-action-note">Payment is required before work can begin/);
-  assert.doesNotMatch(page, /Simulated Payment Confirmation Needed/);
-  assert.doesNotMatch(page, /Confirm Simulated Payment/);
+  assert.match(page, /Waiting for Client to Fund Escrow/);
+  assert.match(page, /The Client needs to fund Escrow before you can start/);
+  assert.match(page, /realCommission\.status === 'ACCEPTED' && isClient && canStartDemoPayment[\s\S]*?Fund Escrow/);
+  assert.match(page, /realCommission\.status === 'ACCEPTED' && isArtist[\s\S]*?Start Commission/);
+  assert.match(page, /Held in Escrow/);
+  assert.match(page, /Released to Artist/);
+  assert.doesNotMatch(page, /Demo only|Demo checkout|SIMULATED|DEMO ONLY/);
 });
 
 test('Final Delivery submission errors are clear and do not claim expiry or expose SQL', async () => {
@@ -213,16 +207,6 @@ test('legacy UI remains hidden and Final Delivery is only mounted behind the fea
   assert.match(section, /if \(!enabled \|\| \(!isArtist && !isClient\)\) return null/);
   assert.match(page, /finalDeliveryAccepted/);
   assert.match(page, /Accept the current Final Delivery before completing/);
-});
-
-
-test('real commission payment UI is explicit that demo records are not escrow or payouts', async () => {
-  const page = await readFile(new URL('../src/pages/CommissionWorkspacePage.tsx', import.meta.url), 'utf8');
-  assert.match(page, /Demo payment recorded/);
-  assert.match(page, /No real funds transferred/);
-  assert.match(page, /does not release payment in this build/i);
-  assert.match(page, /no real charge, escrow hold, or Artist payout/i);
-  assert.doesNotMatch(page, /Transfer complete/);
 });
 
 

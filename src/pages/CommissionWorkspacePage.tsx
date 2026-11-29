@@ -133,26 +133,26 @@ function sanitizeDemoPaymentErrorMessage(message: string): string {
 function getDemoPaymentErrorCopy(category: string): string {
   switch (category) {
     case 'supabase-client-not-configured':
-      return 'Supabase is not configured in this build. No payment was recorded.';
+      return 'Escrow is unavailable because the account is not connected. No balance was changed.';
     case 'supabase-rpc-request-failed':
-      return 'Supabase could not complete the payment request. No success was recorded; please try again.';
+      return 'The Escrow update could not be completed. Refresh the balance and try again.';
     case 'payment-creation-rejected':
-      return 'A pending payment could not be created for this commission. Refresh the payment status and try again.';
+      return 'The Escrow record could not be created. Refresh the balance and try again.';
     case 'demo-payment-rejected':
       return 'Escrow funding could not be recorded. No balance was changed.';
     case 'returned-payment-validation-failed':
-      return 'The returned payment record failed verification. No success receipt was created; refresh and try again.';
+      return 'The Escrow update could not be verified. Refresh the balance and try again.';
     case 'demo-payments-disabled':
       return 'Escrow funding is currently unavailable. No balance was changed.';
     case 'commission-price-unavailable':
-      return 'Payment is unavailable because the agreed commission price is incomplete.';
+      return 'Escrow funding is unavailable because the agreed amount is incomplete.';
     case 'authorization-rejected':
     case 'permission-denied':
-      return 'This account could not authorize the payment. Refresh the page and try again.';
+      return 'This account could not update Escrow. Refresh the page and try again.';
     case 'payment-record-not-found':
-      return 'The pending payment could not be found. Refresh the payment status and try again.';
+      return 'The pending Escrow record could not be found. Refresh the balance and try again.';
     case 'commission-ineligible':
-      return 'This commission is not currently eligible for payment.';
+      return 'This commission is not currently eligible for Escrow funding.';
     case 'provider-payment-rejected':
       return 'This payment record cannot be used to fund Escrow.';
     case 'payment-record-mismatch':
@@ -160,7 +160,7 @@ function getDemoPaymentErrorCopy(category: string): string {
     case 'payment-state-conflict':
       return 'The payment has changed and cannot be confirmed. Refresh the payment status.';
     default:
-      return 'Payment was not confirmed. No success receipt was created. Refresh the payment status and try again.';
+      return 'The Escrow update was not saved. Refresh the balance and try again.';
   }
 }
 
@@ -1465,7 +1465,7 @@ export function CommissionWorkspacePage() {
     }
     if (matchingPaymentIsPaid) {
       addHistoryEvent(
-        commissionPayment?.demo_paid_at ? 'Escrow funded — no funds moved' : 'Payment confirmed',
+        commissionPayment?.demo_paid_at ? 'Escrow funded' : 'Payment confirmed',
         commissionPayment?.demo_paid_at ?? commissionPayment?.paid_at,
         true,
       );
@@ -1578,10 +1578,10 @@ export function CommissionWorkspacePage() {
                   <span>Agreed Price</span>
                   {collapsePaidPaymentPanel && (
                     <span
-                      className={`badge ${commissionPayment?.demo_paid_at ? 'badge-warning' : 'badge-success'} workspace-paid-badge`}
+                      className={`badge ${escrowHeldAmount > 0 ? 'badge-warning' : 'badge-success'} workspace-paid-badge`}
                       role="status"
                     >
-                      {commissionPayment?.demo_paid_at ? 'Demo only' : 'Paid'}
+                      {escrowHeldAmount > 0 ? 'In Escrow' : 'Released'}
                     </span>
                   )}
                 </div>
@@ -2492,8 +2492,8 @@ export function CommissionWorkspacePage() {
               ) : demoPaymentDialogStep === 'processing' ? (
                 <div className="workspace-demo-payment-processing" role="status" aria-live="polite">
                   <span className="workspace-demo-payment-spinner" aria-hidden="true" />
-                  <h2 id="demo-payment-title">Processing payment</h2>
-                  <p>Updating the Escrow balance…</p>
+                  <h2 id="demo-payment-title">Funding Escrow</h2>
+                  <p>Allocating the agreed amount to the saved work stages…</p>
                 </div>
               ) : (
                 <>
@@ -2518,7 +2518,7 @@ export function CommissionWorkspacePage() {
                       <strong>Escrow</strong>
                     </div>
                   </div>
-                  <div className="workspace-demo-payment-disclaimer">Escrow — no real charge, escrow hold, or Artist payout. This is only a test record.</div>
+                  <div className="workspace-demo-payment-disclaimer">The total will be split across the saved work stages. Each portion is released after the Client approves that stage.</div>
                   {paymentError && <div className="t-xs c-danger" role="alert" style={{ marginTop: 10 }}>{paymentError}</div>}
                   <div className="account-dialog-actions">
                     <button type="button" className="btn btn-ghost btn-sm" onClick={closeDemoPaymentDialog} disabled={paymentActionLoading}>Cancel</button>
@@ -2693,7 +2693,7 @@ export function CommissionWorkspacePage() {
           <span className="t-xs c-low">Held ₱{order.escrow.held.toFixed(2)}</span>
         </div>
         <hr className="soft" />
-        <p className="t-xs c-low">SIMULATED / ESCROW. No real money is charged, held, released, or transferred.</p>
+        <p className="t-xs c-low">The held balance is released as the Client approves each completed work stage.</p>
       </div>
 
         </aside>
