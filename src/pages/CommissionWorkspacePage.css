@@ -2087,30 +2087,31 @@
 
   .workspace-main-column {
     grid-area: content;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    align-items: stretch;
+  }
+
+  .workspace-brief { margin-bottom: 0; }
+  .workspace-columns-independent {
     display: grid;
     grid-template-columns: minmax(0, 1.45fr) minmax(300px, 0.85fr);
-    grid-template-areas:
-      "brief brief"
-      "milestones progress"
-      "deliverables history"
-      "final final"
-      "revisions revisions";
     gap: 20px 24px;
     align-items: start;
   }
-
-  .workspace-brief { grid-area: brief; margin-bottom: 0; }
-  .workspace-milestone-card { grid-area: milestones; margin-bottom: 0 !important; }
-  .workspace-progress-card { grid-area: progress; margin-bottom: 0 !important; }
-  .workspace-deliverables { grid-area: deliverables; margin-bottom: 0 !important; min-width: 0; }
-  .workspace-history { grid-area: history; margin: 0; min-width: 0; align-self: start; }
-  .workspace-main-column > [id="commission-revisions"] { grid-area: revisions; }
-  .workspace-main-column > * { min-width: 0; }
-
-  .workspace-main-column > section:not(.workspace-brief):not(.workspace-milestone-card):not(.workspace-progress-card):not(.workspace-deliverables),
-  .workspace-main-column > [class*="final-delivery"] {
-    grid-column: 1 / -1;
+  .workspace-left-column,
+  .workspace-right-column {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    min-width: 0;
+    align-items: stretch;
   }
+  .workspace-milestone-card,
+  .workspace-deliverables,
+  .workspace-progress-card,
+  .workspace-history { margin: 0 !important; min-width: 0; }
 
 }
 
@@ -2133,4 +2134,10 @@
     width: 100%;
     margin-top: 0;
   }
+}
+
+@media (max-width: 767px) {
+  .workspace-columns-independent { display: flex !important; flex-direction: column; gap: 0; }
+  .workspace-left-column, .workspace-right-column { display: contents; }
+  .workspace-main-column { display: flex !important; flex-direction: column; }
 }
