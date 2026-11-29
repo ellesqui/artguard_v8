@@ -767,7 +767,7 @@ export function CommissionWorkspacePage() {
       showToast(
         releaseAmount > 0
           ? `${updated.name} approved · ${formatDemoAmount(releaseAmount, realCommission.currency ?? 'PHP')} released to Artist.`
-          : 'Milestone approved and its allocated amount released.',
+          : 'Milestone approved.',
       );
     } catch (error) {
       if (import.meta.env.DEV) {
@@ -1887,7 +1887,9 @@ export function CommissionWorkspacePage() {
           <section id="workspace-milestones" className="card workspace-milestone-card ag-liquid-glass-soft" style={{ marginBottom: 16 }}>
             <div className="workspace-section-heading">
               <h2>Work Stages</h2>
-              <p>Each Client-approved stage releases its allocated amount from Escrow to the Artist.</p>
+              <p>{escrowAllocations.length > 0
+                ? 'Each Client-approved stage releases its allocated amount from Escrow to the Artist.'
+                : 'Track each agreed stage here. Escrow amounts appear after the Client funds the commission.'}</p>
             </div>
             {realCommission.status === 'REVISION_REQUESTED' && (
               <p className="t-xs c-warning" style={{ margin: '0 0 12px', lineHeight: 1.5 }}>
