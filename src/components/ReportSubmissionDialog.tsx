@@ -113,7 +113,7 @@ export function ReportSubmissionDialog({
               {isSupabaseConfigured
                 && !previewOnly
                 ? 'Your report was submitted for moderation. You can track its status in My Reports.'
-                : 'Demo preview only. No report was sent or saved.'}
+                : 'Preview only. No report was sent or saved.'}
             </p>
             <button type="button" className="btn btn-primary btn-sm" onClick={closeIfSafe}>Done</button>
           </div>
@@ -158,7 +158,7 @@ export function ReportSubmissionDialog({
             {error && <div className="report-dialog-error" role="alert">{error}</div>}
             {(!isSupabaseConfigured || previewOnly) && (
               <div className="report-dialog-demo-note" role="note">
-                Demo mode: submitting only shows a preview; it does not save or send a report.
+                Preview mode: submitting only shows a preview; it does not save or send a report.
               </div>
             )}
             <div className="report-dialog-actions">

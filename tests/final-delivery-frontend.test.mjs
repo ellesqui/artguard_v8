@@ -230,3 +230,11 @@ test('legacy direct commissions keep milestone approval without an Escrow paymen
   assert.match(migration, /if v_requires_escrow then raise exception 'ESCROW_FUNDING_NOT_FOUND'/);
   assert.match(migration, /Legacy direct commissions without a payment requirement retain their existing milestone approval flow/);
 });
+
+
+test('report preview disclosure uses neutral wording without changing preview-only behavior', async () => {
+  const dialog = await readFile(new URL('../src/components/ReportSubmissionDialog.tsx', import.meta.url), 'utf8');
+  assert.match(dialog, /Preview only\. No report was sent or saved\./);
+  assert.match(dialog, /Preview mode: submitting only shows a preview/);
+  assert.doesNotMatch(dialog, /Demo preview only|Demo mode:/);
+});
