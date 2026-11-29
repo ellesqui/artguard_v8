@@ -1506,10 +1506,10 @@ export function CommissionWorkspacePage() {
         : requiresPaidPaymentBeforeStart && !matchingPaymentIsPaid ? 'Fund Escrow' : 'Waiting for Artist to Start';
       nextStepDescription = isClient
         ? requiresPaidPaymentBeforeStart && !matchingPaymentIsPaid
-          ? 'Fund the agreed amount to secure the commission. The amount will be released as you approve each work stage.'
+          ? ''
           : 'Your Artist will start work when they are ready.'
         : requiresPaidPaymentBeforeStart && !matchingPaymentIsPaid
-          ? 'The Client needs to fund Escrow before you can start. Each approved milestone releases its allocated amount to you.'
+          ? ''
           : 'Start work when you are ready to begin the commission.';
     } else if (realCommission.status === 'IN_PROGRESS') {
       const nextAction = getInProgressCommissionNextAction({
